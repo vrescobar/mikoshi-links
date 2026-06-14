@@ -1,0 +1,29 @@
+/* Rótulo neón: color saturado + halo por text-shadow. El tono se mapea a los
+   tokens del sistema. La ignición usa el verbo mks-flicker-in (fx.css). */
+.neon {
+  font-family: var(--mks-font-mono);
+  letter-spacing: var(--mks-tracking-hud);
+  text-transform: uppercase;
+  animation: mks-flicker-in var(--mks-dur-cine) var(--mks-ease-cine) both;
+}
+
+.neon--accent {
+  color: var(--mks-accent);
+  text-shadow: 0 0 8px var(--mks-accent-glow), 0 0 22px var(--mks-accent-glow);
+}
+.neon--secondary {
+  color: var(--mks-secondary);
+  text-shadow: 0 0 8px var(--mks-secondary-soft), 0 0 22px var(--mks-secondary-soft);
+}
+.neon--tertiary {
+  color: var(--mks-tertiary);
+  text-shadow: 0 0 8px var(--mks-tertiary-glow), 0 0 22px var(--mks-tertiary-glow);
+}
+.neon--danger {
+  color: var(--mks-danger);
+  text-shadow: 0 0 8px var(--mks-danger-glow), 0 0 22px var(--mks-danger-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neon { animation: none; }
+}

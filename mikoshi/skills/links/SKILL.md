@@ -1,0 +1,111 @@
+---
+name: links
+description: >
+  Publica noticias en Mikoshi Links, un tablero estilo Hacker News con una
+  página por día y tags de colores. Antes de inventar una categoría nueva,
+  consulta los tags existentes para reutilizar los que encajen. La escritura
+  usa la admin key de la extensión (inyectada por mikoshi); el LLM nunca la ve.
+metadata:
+  mikoshi:
+    tags:
+      - links
+      - news
+      - feed
+      - bookmarks
+    tools:
+      - name: list_tags
+        description: >
+          Lista los tags existentes de Mikoshi Links (label, color, glifo).
+          Úsalo SIEMPRE antes de post_link para decidir si alguna categoría
+          previa encaja y reutilizarla, en vez de crear duplicados.
+        inputSchema:
+          type: object
+          properties: {}
+        risk: external-read
+      - name: list_recent_links
+        description: >
+          Lista las noticias recientes (opcionalmente de un día concreto) para
+          tener contexto y evitar publicar duplicados.
+        inputSchema:
+          type: object
+          properties:
+            day:
+              type: string
+              description: "Día 'YYYY-MM-DD' (por defecto, el más reciente)."
+        risk: external-read
+      - name: post_link
+        description: >
+          Publica una noticia nueva en el tablero. Requiere título y url. Si no
+          das `day`, se publica en el día de hoy. Pasa `tags` reutilizando
+          labels existentes (de list_tags) cuando encajen; para un tag nuevo,
+          indica su color hex.
+        inputSchema:
+          type: object
+          properties:
+            title:
+              type: string
+              description: "Titular de la noticia (requerido)."
+            url:
+              type: string
+              description: "URL de la noticia (requerido)."
+            day:
+              type: string
+              description: "Día 'YYYY-MM-DD' (por defecto hoy)."
+            summary:
+              type: string
+              description: "Resumen/nota opcional."
+            tags:
+              type: array
+              description: >
+                Tags a asociar. Cada uno: { label, color? (hex '#rrggbb', sólo
+                si es nuevo), glyph? }. Reutiliza labels existentes cuando puedas.
+              items:
+                type: object
+                properties:
+                  label: { type: string }
+                  color: { type: string }
+                  glyph: { type: string }
+                required: [label]
+          required: [title, url]
+        risk: external-write
+    secrets:
+      required:
+        - MIKOSHI_LINKS_ADMIN_KEY
+      optional:
+        - MIKOSHI_LINKS_API_URL
+    runner:
+      type: subprocess
+      command: bun
+      args: ["run", "./run.ts"]
+      cwd: ./
+      inputMode: stdin-json
+      outputMode: stdout-json
+      timeoutMs: 30000
+      network: restricted-egress
+      allowedHosts:
+        - 127.0.0.1:7100
+        - localhost:7100
+    sampleInput:
+      tool: list_tags
+      input: {}
+---
+
+# Mikoshi Links
+
+Skill puente para publicar en **Mikoshi Links** (`~/projects/mikoshi-links`), un
+clon minimalista de Hacker News: una página por día, búsqueda difusa y tags con
+color.
+
+## Flujo recomendado para publicar
+
+1. `list_tags` — mira qué categorías existen ya y con qué color.
+2. (opcional) `list_recent_links` — comprueba que la noticia no esté duplicada.
+3. `post_link` — publica reutilizando tags existentes; sólo crea uno nuevo (con
+   `color`) si ninguno encaja.
+
+## Boundary
+
+Este skill sólo habla con la API de mikoshi-links por Bearer
+(`MIKOSHI_LINKS_ADMIN_KEY`), con egress restringido a `:7100`. No accede a la BD
+ni a las APIs de mikoshi. La dependencia es unidireccional: mikoshi escribe en
+mikoshi-links, nunca al revés.

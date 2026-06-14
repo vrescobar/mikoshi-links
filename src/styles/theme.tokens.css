@@ -1,0 +1,266 @@
+/*
+ * VENDORIZADO de ~/projects/mikoshi-design/src/app/theme.tokens.css
+ * Fuente de verdad del lenguaje visual de Mikoshi. Para re-sincronizar:
+ *   cp ~/projects/mikoshi-design/src/app/theme.tokens.css src/styles/theme.tokens.css
+ * (y volver a anteponer esta cabecera). NO editar a mano salvo overrides locales.
+ */
+
+/*
+ * Mikoshi design tokens.
+ *
+ * The whole visual system is driven from this file. Components must
+ * reference these CSS custom properties — never inline hex/rgb/rgba.
+ * To re-theme (e.g. spin up a "red alert" or "amber-only" panel) you
+ * only need to override these on a parent selector.
+ *
+ * Naming conventions:
+ *   --mks-<role>             primary semantic value
+ *   --mks-<role>-soft        same hue, low-alpha fill
+ *   --mks-<role>-hover       slightly stronger fill for hover/active states
+ *   --mks-<role>-glow        same hue, glow/box-shadow alpha
+ *
+ * Categories:
+ *   1. Palette        — bg, text, accents, semantic (ok/warn/danger)
+ *   2. Frame surfaces — MksFrame* bg/line/deco hues
+ *   3. Layout         — sidebar/topbar gradients
+ *   4. Overlays       — modal/confirm/toast scrims and shadows
+ *   5. Background FX  — moving lines & scene atmosphere
+ *   6. Typography     — font stacks
+ *   7. Geometry       — spacing scale, radii, durations, easings
+ *   8. Z-index        — layering scale
+ */
+
+:root {
+  /* ════════════════════════════════════════════════════════════════════
+   * 1. Palette
+   * ════════════════════════════════════════════════════════════════════ */
+
+  /* Backgrounds (base → surface → elevated, darkest to lightest) */
+  --mks-bg: #06090c;
+  --mks-bg-surface: #0d1418;
+  --mks-bg-elevated: #131b22;
+
+  /* Text */
+  --mks-text: #c6d6dc;
+  --mks-text-muted: #768590;
+  --mks-text-strong: #ecf3f8;
+
+  /* Accent — primary brand colour (interactive elements, active states).
+     Alpha scale, lightest to strongest:
+       tint   : nav-item hover (just-barely-there cue)
+       tint-2 : nav-item active, FrameButton primary fill
+       soft   : default soft fill (badges, highlights, focus rings) — most used
+       strong : hover/pressed state on primary surfaces
+       line   : low-alpha border lines
+       glow   : drop-shadow / text-shadow halo */
+  --mks-accent: #5eead4; /* teal-cyan #5eead4 == rgb(94, 234, 212) */
+  --mks-accent-tint: rgba(94, 234, 212, 0.06);
+  --mks-accent-tint-2: rgba(94, 234, 212, 0.10);
+  --mks-accent-soft: rgba(94, 234, 212, 0.14);
+  --mks-accent-strong: rgba(94, 234, 212, 0.22);
+  --mks-accent-line: rgba(94, 234, 212, 0.30);
+  --mks-accent-glow: rgba(94, 234, 212, 0.60);
+
+  /* Secondary — informational accents (info badges, secondary highlights) */
+  --mks-secondary: #67e8f9; /* electric cyan */
+  --mks-secondary-soft: rgba(103, 232, 249, 0.14);
+
+  /* Tertiary — special-mode highlight (lurker, archived hover…) */
+  --mks-tertiary: #f0abfc; /* cyber magenta */
+  --mks-tertiary-soft: rgba(240, 171, 252, 0.14);
+  --mks-tertiary-glow: rgba(240, 171, 252, 0.55);
+
+  /* Borders */
+  --mks-border: #18222a;
+  --mks-border-strong: #28384a;
+
+  /* Semantic — danger / warning / OK */
+  --mks-danger: #ff5a72; /* hot red-pink */
+  --mks-danger-soft: rgba(255, 90, 114, 0.08);
+  --mks-danger-strong: rgba(255, 90, 114, 0.22);
+  --mks-danger-line: rgba(255, 90, 114, 0.30);
+  --mks-danger-glow: rgba(255, 90, 114, 0.55);
+  --mks-danger-text-glow: rgba(224, 122, 122, 0.55);
+  --mks-danger-text-glow-soft: rgba(224, 122, 122, 0.40);
+
+  --mks-warn: #facc15; /* saturated amber */
+  --mks-warn-soft: rgba(212, 160, 23, 0.12);
+  --mks-warn-line: rgba(212, 160, 23, 0.45);
+
+  --mks-ok: #86efac;
+  --mks-ok-soft: rgba(78, 201, 176, 0.12);
+  --mks-ok-line: rgba(78, 201, 176, 0.45);
+
+  /* Badge-specific danger fills (slightly lighter than button-danger).
+     Brick-red hue (e07a7a) used for badges, error states, form errors —
+     a softer alternative to the hot --mks-danger (ff5a72). */
+  --mks-danger-mute-soft: rgba(224, 122, 122, 0.08);
+  --mks-danger-badge-soft: rgba(224, 122, 122, 0.12);
+  --mks-danger-badge-line: rgba(224, 122, 122, 0.45);
+
+  /* Badge-specific info fills (secondary cyan, lower alpha). */
+  --mks-info-soft: rgba(126, 232, 255, 0.10);
+  --mks-info-line: rgba(126, 232, 255, 0.40);
+
+  /* ════════════════════════════════════════════════════════════════════
+   * 2. Frame surfaces — MksFrame* SVG fills/strokes
+   * ════════════════════════════════════════════════════════════════════
+   * Mapped to `--mks-frame-fill/line/deco` via component classes.
+   * These are the dark inner fills behind frames + their stroke hues.
+   */
+  --mks-frame-bg-default: rgba(13, 20, 24, 0.95);     /* darker tinted bg behind a primary frame */
+  --mks-frame-bg-panel: rgba(13, 20, 24, 0.72);       /* state panels — mid-transparent */
+  --mks-frame-bg-translucent: rgba(13, 20, 24, 0.62); /* semi-transparent for cards over the animated bg */
+  --mks-frame-bg-danger: rgba(30, 10, 18, 0.96);      /* danger-tinted bg behind alert frames */
+  --mks-frame-bg-danger-panel: rgba(30, 8, 14, 0.82); /* danger-tinted state panels */
+  --mks-frame-bg-chip-idle: rgba(6, 9, 12, 0.5);
+  --mks-frame-bg-chip-hover: rgba(94, 234, 212, 0.05);
+  --mks-frame-bg-chip-active: rgba(94, 234, 212, 0.10);
+  --mks-frame-halo-soft: rgba(94, 234, 212, 0.32); /* drop-shadow halo around accented cards */
+
+  /* Quiet line-colour for un-hovered frames (e.g. ChipSelector resting state). */
+  --mks-frame-line-quiet: hsl(174, 72%, 28%);
+  --mks-frame-line-active: hsl(174, 72%, 56%);
+
+  /* ════════════════════════════════════════════════════════════════════
+   * 3. Layout — sticky bar gradients
+   * ════════════════════════════════════════════════════════════════════ */
+  --mks-bg-overlay-top: rgba(10, 14, 18, 0.94);
+  --mks-bg-overlay-bottom: rgba(6, 9, 12, 0.90);
+  --mks-bg-overlay-top-soft: rgba(10, 14, 18, 0.92);
+  --mks-bg-overlay-bottom-soft: rgba(6, 9, 12, 0.82);
+
+  /* ════════════════════════════════════════════════════════════════════
+   * 4. Overlays — modal/confirm/toast scrims and shadows
+   * ════════════════════════════════════════════════════════════════════ */
+  --mks-backdrop: rgba(11, 14, 16, 0.75);    /* normal modal backdrop */
+  --mks-backdrop-strong: rgba(0, 0, 0, 0.74); /* confirm dialog backdrop */
+  --mks-shadow-soft: 0 18px 48px rgba(0, 0, 0, 0.5);
+  --mks-shadow-strong: 0 16px 48px rgba(0, 0, 0, 0.55);
+  --mks-shadow-strong-2: 0 16px 48px rgba(0, 0, 0, 0.6);
+  --mks-shadow-toast: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --mks-shadow-text-default: 0 0 8px var(--mks-accent-glow);
+
+  /* Toast tints — left-border + linear-gradient tint per semantic state. */
+  --mks-toast-tint-info: rgba(103, 232, 249, 0.08);
+  --mks-toast-tint-ok: rgba(134, 239, 172, 0.08);
+  --mks-toast-tint-warn: rgba(250, 204, 21, 0.08);
+  --mks-toast-tint-error: rgba(255, 90, 114, 0.10);
+
+  /* ════════════════════════════════════════════════════════════════════
+   * 5. Background FX — animated moving lines (AppBackground)
+   * ════════════════════════════════════════════════════════════════════
+   * Two layers: primary (denser, drives the mood) + accent (sparser overlay).
+   * Override these to re-theme the cockpit background without touching code.
+   */
+  --mks-bg-line-primary: hsla(50, 95%, 62%, 0.18);   /* sunny yellow */
+  --mks-bg-line-accent: hsla(42, 100%, 70%, 0.08);   /* warmer amber */
+  --mks-bg-line-primary-interval: 28s;
+  --mks-bg-line-accent-interval: 38s;
+
+  /* Radial glow pools layered behind the lines for atmosphere. */
+  --mks-bg-glow-accent: rgba(94, 234, 212, 0.06);    /* top — accent hue ellipse */
+  --mks-bg-glow-tertiary: rgba(240, 171, 252, 0.05); /* bottom-right — tertiary hue */
+
+  /* Vignette scrim — top/bottom darkening for content legibility. */
+  --mks-bg-scrim-top: rgba(6, 9, 12, 0.55);
+  --mks-bg-scrim-bottom: rgba(6, 9, 12, 0.70);
+  --mks-bg-scrim-mid: rgba(6, 9, 12, 0); /* fully transparent middle */
+
+  /* Scanlines overlay (opt-in body.mks-scanlines). */
+  --mks-scanlines-stripe: rgba(78, 201, 176, 0.018);
+
+  /* ════════════════════════════════════════════════════════════════════
+   * 6. Typography
+   * ════════════════════════════════════════════════════════════════════ */
+  --mks-font-mono:
+    "IBM Plex Mono", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --mks-font-sans:
+    "Titillium Web", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Type scale — every font-size in the system maps to one of these steps.
+     The dense-HUD steps (2xs..lg) cover 95% of the UI; display steps are for
+     page titles and hero headers. Never hard-code a px font-size. */
+  --mks-text-2xs: 9px;   /* fine print, deco labels */
+  --mks-text-xs: 10px;   /* badges, table meta, timestamps */
+  --mks-text-sm: 11px;   /* buttons sm, secondary UI text — most used */
+  --mks-text-md: 12px;   /* buttons md, inputs, nav items */
+  --mks-text-lg: 13px;   /* buttons lg, emphasized body */
+  --mks-text-base: 14px; /* body copy (matches body font-size) */
+  --mks-text-xl: 16px;   /* section headers */
+  --mks-text-2xl: 18px;  /* panel titles */
+  --mks-text-display-sm: 20px; /* h3 */
+  --mks-text-display-md: 24px; /* h2 */
+  --mks-text-display-lg: 28px; /* h1 / hero */
+
+  /* Letter-spacing — HUD text breathes; tighter for body, wider for labels. */
+  --mks-tracking-tight: 0.01em;
+  --mks-tracking-normal: 0.02em;
+  --mks-tracking-wide: 0.04em;  /* buttons, uppercase labels */
+  --mks-tracking-hud: 0.08em;   /* deco headers, section eyebrows */
+
+  /* ════════════════════════════════════════════════════════════════════
+   * 7. Geometry — spacing / radii / durations / easings
+   * ════════════════════════════════════════════════════════════════════ */
+  /* Spacing scale — 4px base */
+  --mks-space-1: 4px;
+  --mks-space-2: 8px;
+  --mks-space-3: 12px;
+  --mks-space-4: 16px;
+  --mks-space-5: 24px;
+  --mks-space-6: 32px;
+  --mks-space-7: 48px;
+  --mks-space-8: 64px;
+
+  /* Radii */
+  --mks-radius-sm: 2px;
+  --mks-radius-md: 4px;
+  --mks-radius-lg: 8px;
+
+  /* Durations */
+  --mks-dur-fast: 100ms;
+  --mks-dur-normal: 150ms;
+  --mks-dur-slow: 250ms;
+  --mks-ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+
+  /* Cinematic timing — the COLD BOOT verbs (see styles/fx.css).
+       cine-fast : focus charge, popup power-on
+       cine      : standard panel hairline reveal
+       cine-slow : hero/confirm reveals
+     Stagger steps drive CASCADE delays (rows vs cards). */
+  --mks-dur-cine-fast: 400ms;
+  --mks-dur-cine: 700ms;
+  --mks-dur-cine-slow: 950ms;
+  --mks-ease-cine: cubic-bezier(0.22, 1, 0.36, 1);
+  --mks-stagger-row: 18ms;
+  --mks-stagger-card: 60ms;
+
+  /* Layout shell sizes */
+  --mks-sidebar-width: 220px;
+  --mks-sidebar-collapsed-width: 56px;
+  --mks-topbar-height: 48px;
+
+  /* ════════════════════════════════════════════════════════════════════
+   * 8. Z-index scale
+   * ════════════════════════════════════════════════════════════════════ */
+  --mks-z-base: 1;
+  --mks-z-sticky: 50;
+  --mks-z-overlay: 80;
+  --mks-z-modal: 100;
+  --mks-z-palette: 120;
+  --mks-z-toast: 140;
+}
+
+/* Honour the user's OS-level motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --mks-dur-fast: 0ms;
+    --mks-dur-normal: 0ms;
+    --mks-dur-slow: 0ms;
+    --mks-dur-cine-fast: 0ms;
+    --mks-dur-cine: 0ms;
+    --mks-dur-cine-slow: 0ms;
+    --mks-stagger-row: 0ms;
+    --mks-stagger-card: 0ms;
+  }
+}

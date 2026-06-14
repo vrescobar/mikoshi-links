@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Marca mínima: corchete HUD + glifo de enlace en el teal de Mikoshi. -->
+  <rect width="32" height="32" rx="4" fill="#06090c" />
+  <path d="M9 7 H7 V25 H9" fill="none" stroke="#5eead4" stroke-width="1.5" />
+  <path d="M23 7 H25 V25 H23" fill="none" stroke="#5eead4" stroke-width="1.5" />
+  <path
+    d="M14 19 a3 3 0 0 1 0-4 l2-2 a3 3 0 0 1 4 4 l-1 1 M18 13 a3 3 0 0 1 0 4 l-2 2 a3 3 0 0 1-4-4 l1-1"
+    fill="none"
+    stroke="#67e8f9"
+    stroke-width="1.6"
+    stroke-linecap="round"
+  />
+</svg>

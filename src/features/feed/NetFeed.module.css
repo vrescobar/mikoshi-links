@@ -1,0 +1,123 @@
+/* Estilos de la portada NetFeed (adaptados de mikoshi-design, sin PTS/⌗).
+   Referencia las animaciones globales de fx.css con el escape global(). */
+
+.shell {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: var(--mks-space-6) var(--mks-space-4);
+  min-height: 100vh;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mks-space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--mks-space-5);
+  border-bottom: 1px solid var(--mks-accent-line);
+  padding-bottom: var(--mks-space-3);
+}
+
+.head h1 {
+  font-size: var(--mks-text-display-md);
+  margin: 0;
+}
+
+.day {
+  color: var(--mks-text-muted);
+  font-size: var(--mks-text-sm);
+  letter-spacing: var(--mks-tracking-hud);
+}
+
+.search {
+  margin-left: auto;
+  background: var(--mks-bg-surface);
+  border: 1px solid var(--mks-border-strong);
+  color: var(--mks-text);
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-sm);
+  padding: var(--mks-space-2) var(--mks-space-3);
+  border-radius: var(--mks-radius-md);
+  min-width: 200px;
+}
+.search:focus {
+  outline: none;
+  border-color: var(--mks-accent);
+  box-shadow: 0 0 0 1px var(--mks-accent-line), 0 0 14px -4px var(--mks-accent-glow);
+}
+
+.note {
+  color: var(--mks-text-muted);
+  font-size: var(--mks-text-sm);
+  padding: var(--mks-space-5) 0;
+  text-align: center;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--mks-space-3);
+  padding: var(--mks-space-3) var(--mks-space-2);
+  border-bottom: 1px solid var(--mks-border);
+  /* CASCADE — entrada escalonada (verbo COLD BOOT). */
+  animation: global(mks-cascade-in) var(--mks-dur-cine) var(--mks-ease-cine) both;
+  animation-delay: calc(var(--mks-i, 0) * var(--mks-stagger-row));
+}
+.row:hover {
+  background: color-mix(in srgb, var(--mks-accent) 5%, transparent);
+}
+
+.rank {
+  color: var(--mks-text-muted);
+  font-size: var(--mks-text-md);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dispatch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mks-space-1);
+}
+
+.title {
+  font-size: var(--mks-text-lg);
+  color: var(--mks-text-strong);
+}
+
+.domain {
+  color: var(--mks-text-muted);
+  font-size: var(--mks-text-xs);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mks-space-2);
+  margin-top: var(--mks-space-1);
+}
+
+/* Cada tag pinta su color propio (var --tag-color, inyectada inline). */
+.tag {
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-wide);
+  text-transform: uppercase;
+  padding: 2px var(--mks-space-2);
+  border-radius: var(--mks-radius-sm);
+  color: var(--tag-color, var(--mks-accent));
+  border: 1px solid color-mix(in srgb, var(--tag-color, var(--mks-accent)) 40%, transparent);
+  background: color-mix(in srgb, var(--tag-color, var(--mks-accent)) 12%, transparent);
+}
+
+@media (max-width: 560px) {
+  .search { margin-left: 0; width: 100%; }
+}

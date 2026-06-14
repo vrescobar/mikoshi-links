@@ -1,0 +1,28 @@
+# Manifiesto de extensión de la plataforma Mikoshi.
+#
+# Contrato: ~/projects/mikoshi-stack/docs/contract-summary.md
+# Schema estricto (un campo desconocido ROMPE la instalación, no se ignora):
+#   ~/projects/mikoshi/src/extensions/manifest.ts
+# Lo consume `ext-install` (mikoshi) vía ~/projects/mikoshi-stack/scripts/deploy.ts.
+#
+# BOUNDARY: este manifiesto declara un único skill bundleado
+# (mikoshi/skills/links) que mikoshi importa. El skill llama a la admin API de
+# ESTA extensión con MIKOSHI_LINKS_ADMIN_KEY (Bearer). La dependencia es
+# unidireccional: mikoshi-links NUNCA importa ni conoce a mikoshi.
+slug: links
+name: Mikoshi Links
+upstream: http://127.0.0.1:7100
+healthcheck: /api/health
+skills:
+  - mikoshi/skills/links
+# Sin usuarios todavía: no exponemos provision/issueMagicLink (ambos opcionales
+# en el schema). Si más adelante hay cuentas, se añaden aquí.
+capabilities:
+  groupAccess: false
+  cronWebhooks: false
+  identityEvents: false
+# No hay flujo de usuario que consienta: el agente postea con la admin key.
+consent: none
+secrets:
+  # Bearer que mikoshi usa para escribir vía la admin API (/api/admin/*).
+  admin: MIKOSHI_LINKS_ADMIN_KEY

@@ -1,0 +1,207 @@
+/*
+ * VENDORIZADO de ~/projects/mikoshi-design/src/styles/fx.css
+ * Las ocho verbos cinemáticos (COLD BOOT). Re-sincronizar con:
+ *   cp ~/projects/mikoshi-design/src/styles/fx.css src/styles/fx.css
+ * (y volver a anteponer esta cabecera).
+ */
+
+/*
+ * COLD BOOT — the shared cinematic vocabulary.
+ *
+ * Global (non-module) keyframes for the eight design-language verbs.
+ * One verb = one canonical implementation — components must NOT declare
+ * local keyframes for any of these motions.
+ *
+ * REFERENCING FROM A CSS MODULE: postcss-modules localizes EVERY
+ * animation-name (defined locally or not), so a bare reference would be
+ * rewritten to a dead hash. Always use the global() escape:
+ *
+ *   animation: global(mks-fade-up) 0.3s ease-out both;
+ *
+ * Verbs:
+ *   HAIRLINE  mks-hud-expand / mks-hud-collapse — panels enter as a 2px
+ *             vertical hairline that expands to full width.
+ *   POWER-ON  mks-power-on / mks-power-off — popups/toasts ignite like a
+ *             CRT: flat bright line → full picture.
+ *   CHARGE    mks-charge — focus/progress underline loads left→right.
+ *   SWEEP     mks-scan-sweep — a scan band crosses the surface.
+ *   CASCADE   mks-cascade-in — list/grid items fade up in stagger; pair
+ *             with `animation-delay: calc(var(--mks-i) * var(--mks-stagger-row))`.
+ *   (ignition) mks-flicker-in — neon-tube turn-on stutter for danger/neon
+ *             elements entering.
+ *   (commit)  mks-ping — expanding ring on check/radio/confirm commit.
+ *   (idle)    mks-caret-blink, mks-dash-march — terminal caret + marching
+ *             dashes for live readouts.
+ *
+ * DECIPHER (AnimatedText), GLITCH (GlitchText + NoiseOverlay) and LOCK
+ * (TargetReticle / corner brackets) are component-level verbs.
+ *
+ * Timing comes from the cine tokens in theme.tokens.css:
+ *   --mks-dur-cine-fast / --mks-dur-cine / --mks-dur-cine-slow
+ *   --mks-ease-cine, --mks-stagger-row, --mks-stagger-card
+ */
+
+/* HAIRLINE — vertical 2px hairline expands to the full panel. */
+@keyframes mks-hud-expand {
+  0% {
+    clip-path: inset(0 calc(50% - 1px) 0 calc(50% - 1px));
+    opacity: 0.9;
+  }
+  60% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  100% {
+    clip-path: none;
+    opacity: 1;
+  }
+}
+
+@keyframes mks-hud-collapse {
+  0% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 calc(50% - 1px) 0 calc(50% - 1px));
+    opacity: 0;
+  }
+}
+
+/* Content reveal after the frame draws (the ConfirmPanel stagger). */
+@keyframes mks-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* POWER-ON — CRT ignition: flat bright line, overshoot flash, settle. */
+@keyframes mks-power-on {
+  0% {
+    transform: scaleY(0.01);
+    filter: brightness(4);
+    opacity: 0.6;
+  }
+  55% {
+    transform: scaleY(1.02);
+    filter: brightness(1.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(1);
+    filter: brightness(1);
+    opacity: 1;
+  }
+}
+
+@keyframes mks-power-off {
+  0% {
+    transform: scaleY(1);
+    filter: brightness(1);
+    opacity: 1;
+  }
+  60% {
+    transform: scaleY(0.01);
+    filter: brightness(3);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scaleY(0.01);
+    filter: brightness(0);
+    opacity: 0;
+  }
+}
+
+/* Ignition — neon tube stutters before holding steady. */
+@keyframes mks-flicker-in {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  20% { opacity: 0.35; }
+  28% { opacity: 1; }
+  46% { opacity: 0.7; }
+  54% { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+/* CHARGE — underline/progress loads left→right. Apply to a scaled element. */
+@keyframes mks-charge {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* CHARGE (vertical) — edge rails loading top→bottom (set transform-origin). */
+@keyframes mks-charge-v {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+/* SWEEP — scan band crosses the surface; loop for loading, once for ok. */
+@keyframes mks-scan-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(200%); }
+}
+
+/* CASCADE — stagger entry for rows/cards. Opacity-only + tiny lift so the
+   elements are hit-testable and visible to a11y/tests from frame one. */
+@keyframes mks-cascade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Commit ping — expanding ring (uses currentColor). */
+@keyframes mks-ping {
+  0% {
+    box-shadow: 0 0 0 0 currentColor;
+    opacity: 0.7;
+  }
+  100% {
+    box-shadow: 0 0 0 8px transparent;
+    opacity: 1;
+  }
+}
+
+/* Terminal caret. */
+@keyframes mks-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* Marching dashes for live deco strips (use with dashed borders/strokes). */
+@keyframes mks-dash-march {
+  from { background-position: 0 0; }
+  to { background-position: 16px 0; }
+}
+
+/* Rotating reticle (LoadingIndicator scan variant, bracket spinners). */
+@keyframes mks-reticle-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/*
+ * Reduced motion. There is deliberately NO global animation kill here:
+ * a blanket `animation: none` cannot know each component's settled state,
+ * and several entry rules rest at `opacity: 0` until their animation runs.
+ * The rule of the vocabulary is therefore:
+ *
+ *   Any selector that uses a mks-* entry animation together with a hidden
+ *   resting state (opacity: 0, clip-path, scaleY(0.01)…) MUST pair a
+ *   `@media (prefers-reduced-motion: reduce)` override in its own module
+ *   that sets `animation: none` and the settled values — exactly as
+ *   ConfirmPanel.module.css does. JS-driven verbs use useReducedMotion().
+ *
+ * The cine duration tokens are zeroed in theme.tokens.css as a backstop
+ * for purely decorative loops (sweep, caret, dash-march, reticle-spin).
+ */
+

@@ -1,0 +1,31 @@
+/* Glitch RGB-split: dos pseudo-capas desplazadas en rojo/cian al hacer hover. */
+.glitch {
+  position: relative;
+  display: inline-block;
+}
+
+.glitch::before,
+.glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.glitch:hover::before {
+  color: var(--mks-danger);
+  transform: translateX(-1.5px);
+  opacity: 0.7;
+}
+.glitch:hover::after {
+  color: var(--mks-secondary);
+  transform: translateX(1.5px);
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glitch::before,
+  .glitch::after { display: none; }
+}

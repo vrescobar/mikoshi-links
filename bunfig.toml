@@ -1,0 +1,7 @@
+# Config de Bun para mikoshi-links.
+#
+# Los tests del backend (server/) corren bajo `bun test`. No hay tests de
+# componentes con DOM todavía; cuando los haya, registrar aquí un preload de
+# happy-dom (patrón de ~/projects/mikoshi-tasks/bunfig.toml).
+[test]
+root = "./server"

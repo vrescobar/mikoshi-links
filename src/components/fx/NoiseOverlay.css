@@ -1,0 +1,11 @@
+/* Grano fijo a pantalla completa. blend soft-light para integrarse con el fondo. */
+.noise {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--mks-z-overlay);
+  mix-blend-mode: soft-light;
+}
+.noise svg {
+  display: block;
+}

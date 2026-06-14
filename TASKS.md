@@ -1,0 +1,84 @@
+# TASKS — Mikoshi Links
+
+Backlog de implementación. El **scaffolding (épica A)** está hecho; el resto
+arranca tras el visto bueno. Marca `[x]` al completar.
+
+Leyenda: 🟢 listo · 🟡 stub/parcial · ⚪ pendiente.
+
+---
+
+## Épica A — Scaffolding 🟢 (hecho)
+
+- [x] Estructura del proyecto (Bun + Preact + Vite + Hono + SQLite + TS).
+- [x] Config: `package.json`, `tsconfig*`, `vite.config.ts`, `bunfig.toml`,
+      `eslint.config.js`, `.gitignore`, `.dockerignore`, `.env.example`.
+- [x] `Containerfile` (multi-stage, puerto 7100, `/data`).
+- [x] `mikoshi-extension.yaml` (slug `links`, skill, admin secret, `consent: none`).
+- [x] Migración `001_init.sql` (links, tags, link_tags) + runner.
+- [x] Backend: health real + rutas públicas/admin como stubs + guard Bearer fail-closed.
+- [x] SPA: tokens/fx vendorizados, NetFeed adaptado, FX (CRT/neón/glitch/grano), api + fuzzy.
+- [x] Skill bundleado `mikoshi/skills/links` (SKILL.md + lib.ts + run.ts, stubs).
+- [x] Smoke tests del backend (health, migración, guard admin).
+- [x] Registro en `~/projects/mikoshi-stack/stack.yaml`.
+
+---
+
+## Épica B — API pública de lectura ⚪
+
+- [ ] `GET /api/days` — días distintos con noticias (DESC).
+- [ ] `GET /api/links?day=` — noticias del día + tags resueltos (join `link_tags`),
+      orden `sort_rank, created_at`. Sin `day` → día más reciente.
+- [ ] `GET /api/tags` — todos los tags (color/glifo).
+- [ ] Repositorio de lectura (queries parametrizadas, sin N+1 en los tags).
+- [ ] Tests de cada endpoint con BD sembrada.
+
+## Épica C — API admin de escritura (Bearer) ⚪
+
+- [ ] `GET /api/admin/tags` — para que mikoshi reutilice categorías existentes.
+- [ ] `POST /api/admin/tags` — `{ label, color, glyph? }`; valida hex; UNIQUE por label.
+- [ ] `POST /api/admin/links` — `{ title, url, day?, summary?, tags? }`; deriva
+      `domain` de `url`; `day` por defecto hoy (UTC); upsert de tags por label.
+- [ ] `PATCH /api/admin/links/:id` — edición parcial.
+- [ ] `DELETE /api/admin/links/:id` — borra (cascade).
+- [ ] Validación Zod (`@hono/zod-validator`) + envelope de error consistente.
+- [ ] Tests: auth (401/503), validación, creación con tags nuevos/reutilizados.
+
+## Épica D — Portada NetFeed (Preact) ⚪
+
+- [ ] Carga del día + estado de carga/error/vacío (base ya en el stub).
+- [ ] Navegación entre días `◂ / ▸` + atajo de teclado.
+- [ ] Búsqueda difusa con foco por `/` (Fuse ya cableado).
+- [ ] Chips de tag con su color; filtro por tag al hacer click.
+- [ ] FX al máximo (sin escatimar): brackets HUD, glitch aleatorio por fila,
+      cascade en entrada, scanlines, banda de refresco, grano. (`components/fx/*`
+      están como stubs — completarlos contra los originales de mikoshi-design.)
+- [ ] Responsive (≤560px) + accesibilidad (teclado end-to-end, prefers-reduced-motion).
+
+## Épica E — Skill `links` (write-path) ⚪
+
+- [ ] `list_tags` — GET `/api/admin/tags`, normaliza salida para el LLM.
+- [ ] `list_recent_links` — contexto anti-duplicados.
+- [ ] `post_link` — POST `/api/admin/links`; reutiliza tags por label, crea con color si nuevo.
+- [ ] Tests in-process de `lib.ts` (mock fetch).
+- [ ] `scripts/probe-links.ts` local (patrón `probe-mikoshi-tracker-circle.ts`).
+
+## Épica F — Datos / seed / migración futura ⚪
+
+- [ ] Seed de desarrollo (algunas noticias + tags de ejemplo) tras un flag.
+- [ ] (futuro) FTS5 + `GET /api/search` cross-día si el corpus crece.
+
+## Épica G — Despliegue ⚪
+
+- [ ] `~/.config/mikoshi-stack/env.d/links.env` con `MIKOSHI_LINKS_ADMIN_KEY` (`openssl rand -hex 32`).
+- [ ] `~/data/mikoshi-stack/links/` (volumen de estado).
+- [ ] `bun scripts/deploy.ts --only links --dry-run` y luego real.
+- [ ] Healthcheck verde (`/api/health`) + extensión registrada en mikoshi.
+
+---
+
+## Lado mikoshi (en `~/projects/mikoshi`, durante el wiring/deploy)
+
+- [ ] Secreto `mikoshi_links_admin_key` en el `SecretStore` (scope global).
+- [ ] `scripts/probe-mikoshi-links.ts` para probar el skill end-to-end.
+- [ ] (deploy) `ext-install` importa `mikoshi/skills/links`; el secreto se inyecta
+      por env al runner del skill.

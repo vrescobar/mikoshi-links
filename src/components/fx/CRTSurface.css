@@ -1,0 +1,46 @@
+/* Capa CRT. Las scanlines + viñeta son baratas; la banda rodante es decorativa
+   (loop). Inspiración: NetFeed.module.css .scan en mikoshi-design. */
+.crt {
+  position: relative;
+  isolation: isolate;
+}
+
+.crt__scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.1) 0,
+      rgba(0, 0, 0, 0.1) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(130% 130% at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+.crt__scan::before {
+  /* Banda de refresco rodante en el tono accent. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0,
+    var(--mks-accent-tint) 50%,
+    transparent 100%
+  );
+  height: 30%;
+  animation: crt-roll 8s linear infinite;
+}
+
+@keyframes crt-roll {
+  from { transform: translateY(-120%); }
+  to { transform: translateY(420%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crt__scan::before { animation: none; opacity: 0; }
+}

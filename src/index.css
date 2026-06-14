@@ -1,0 +1,37 @@
+/*
+ * Estilos globales de la SPA. Importa el sistema de diseño vendorizado
+ * (tokens + verbos de animación) y fija el lienzo base oscuro de Mikoshi.
+ */
+@import "./styles/theme.tokens.css";
+@import "./styles/fx.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--mks-bg);
+  color: var(--mks-text);
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-base);
+  letter-spacing: var(--mks-tracking-normal);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--mks-accent);
+  text-decoration: none;
+}
+a:hover {
+  text-shadow: 0 0 10px var(--mks-accent-glow);
+}
