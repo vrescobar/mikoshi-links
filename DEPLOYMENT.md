@@ -144,10 +144,22 @@ vía secreto, y la extensión debe estar instalada.
 
    El runner del skill inyecta `mikoshi_links_admin_key`→`MIKOSHI_LINKS_ADMIN_KEY` y
    `mikoshi_links_api_url`→`MIKOSHI_LINKS_API_URL` (MAYÚSCULAS). `lib.ts` ya usa esa URL.
-3. **Instalar la extensión** (activación, = épica G): `mikoshi-stack` apunta a `ref: v0.1.0` →
-   taggear esa versión y `bun scripts/deploy.ts --only links` (ext-install importa el skill).
-   Hasta este paso el skill no está disponible en mikoshi.
-4. **Reiniciar mikoshi** si estaba corriendo (para releer el catálogo de secretos).
+3. **Registrar la extensión en el stack** (hecho). En `mikoshi-stack/stack.yaml`, `links` entra
+   como **`managed: external`** (sin contenedor local; el servicio vive remoto). Con el tag
+   `v0.1.0` creado:
+   ```bash
+   cd ~/projects/mikoshi-stack
+   bun scripts/deploy.ts --only links --dry-run   # revisar
+   bun scripts/deploy.ts --only links             # ext-install: registra + copia skills/links
+   ```
+   `ext-install` es idempotente y **no rota** la admin key si ya existe (reutiliza
+   `mikoshi_links_admin_key`). El manifiesto (`mikoshi-extension.yaml`) declara
+   `upstream: https://links.example.com` (registro + healthcheck).
+4. **Reiniciar mikoshi** para cargar el skill (el `SkillRegistry` carga en el arranque):
+   ```bash
+   systemctl --user restart whatsapp-soul-agent-runtime
+   curl -s http://127.0.0.1:7777/api/v1/skills | grep -o links   # debe aparecer
+   ```
 
 > **Rotar la admin key**: regenerar en el host (`openssl rand -hex 32` → `.env` → restart del
 > servicio) y re-provisionar `mikoshi_links_admin_key` en el SecretStore (paso C.2). Ambos lados
@@ -172,8 +184,13 @@ journalctl --user -u mikoshi-links -n 50    # logs
 ```
 
 ## Estado actual del despliegue de referencia
-- **Parte A**: ✅ hecha (servicio activo en `127.0.0.1:7100`, SPA+API, BD vacía y limpia;
-  ciclo POST→GET→DELETE verificado; `:7100` no accesible desde la IP pública).
-- **Parte B**: ⏳ pendiente de `luis` (DNS + NPM + linger).
-- **Parte C**: catálogo + secretos provisionados; **instalación de la extensión + restart**
-  pendientes (dependen también de B para probar end-to-end).
+- **Parte A** (app remota): ✅ servicio activo en `127.0.0.1:7100`, SPA+API, BD vacía y limpia;
+  ciclo POST→GET→DELETE verificado; `:7100` no accesible desde la IP pública.
+- **Parte B** (root, `luis`): 🟡 **DNS ya resuelve** (`netfeed → REDACTED`); **NPM
+  proxy-host + cert Let's Encrypt + linger PENDIENTES** (HTTPS aún da 000). Handoff entregado.
+- **Parte C** (mikoshi): ✅ extensión registrada (`managed: external`, `upstream` remoto), skill
+  `links` instalado y cargado (en `/api/v1/skills`), secretos provisionados y **verificados**
+  (`mikoshi_links_admin_key` coincide con el `.env` del host por sha256;
+  `mikoshi_links_api_url=https://links.example.com`).
+- **End-to-end**: funcionará en cuanto `luis` levante el proxy-host + cert (DNS ya está). El
+  skill ya apunta al sitio correcto con la key correcta; no requiere más cambios por nuestra parte.

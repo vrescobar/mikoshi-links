@@ -87,6 +87,8 @@ Leyenda: 🟢 listo · 🟡 stub/parcial · ⚪ pendiente.
 
 - [x] Secretos `mikoshi_links_admin_key` y `mikoshi_links_api_url` en el `SecretStore` (scope
       global/system) + declarados en `config/secrets.yaml`. (Para el despliegue remoto.)
-- [ ] `scripts/probe-mikoshi-links.ts` para probar el skill end-to-end.
-- [ ] (deploy) `ext-install` importa `mikoshi/skills/links`; el secreto se inyecta
-      por env al runner del skill.
+- [x] (deploy) `ext-install` importó `mikoshi/skills/links` vía `managed: external` en
+      `stack.yaml` (tag `v0.1.0`); skill cargado tras reinicio de mikoshi. Admin key verificada
+      (sha256) contra el `.env` del host.
+- [ ] `scripts/probe-mikoshi-links.ts` para probar el skill end-to-end (cuando el HTTPS remoto
+      esté vivo).
