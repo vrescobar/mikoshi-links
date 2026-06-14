@@ -7,12 +7,13 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, type LinkItem, type Tag } from "../../lib/api";
 import { fuzzySearch, makeFuse } from "../../lib/fuzzy";
 import { useReducedMotion } from "../../lib/useReducedMotion";
-import { CRTSurface } from "../../components/fx/CRTSurface";
+import { ConsoleFrame } from "../../components/fx/ConsoleFrame";
+import { ConsoleStatusBar } from "../../components/fx/ConsoleStatusBar";
 import { NeonSign, type NeonFlicker } from "../../components/fx/NeonSign";
 import { GlitchText, type GlitchTrigger } from "../../components/fx/GlitchText";
 import styles from "./NetFeed.module.css";
 
-const BRAND = "mikoshi · links";
+const BRAND = "Netfeed · Salmorejoperfecto";
 
 /** Corrupción por-fila (por día): unos pocos enlaces con glitch RGB, otros con
  *  un barrido de "interferencia". Aleatorio en cada carga, pero todo es
@@ -178,25 +179,37 @@ export function NetFeed() {
 
   const empty = daysLoaded && days.length === 0;
 
-  return (
-    <CRTSurface class={styles.crt}>
-      <div class={styles.feedBody}>
-        {/* ───────── header ───────── */}
-        <header class={styles.header}>
-          <NeonSign
-            as="h1"
-            class={styles.brand}
-            text={BRAND}
-            tone="accent"
-            flicker={neon.flicker}
-            brokenLetters={neon.broken}
-          />
-          <span class={styles.sub}>
-            DAILY DROP · {day ?? "—"} · {visible.length} SEÑALES
-            {query || activeTag ? " · FILTRADO" : ""}
-          </span>
-        </header>
+  const statusMeta = `${day ?? "—"} · ${visible.length} SEÑALES${query || activeTag ? " · FILTRADO" : ""}`;
 
+  return (
+    <ConsoleFrame
+      brand={
+        <NeonSign
+          as="span"
+          class={styles.brand}
+          text={BRAND}
+          tone="accent"
+          flicker={neon.flicker}
+          brokenLetters={neon.broken}
+        />
+      }
+      brandSub={`DAILY DROP · ${day ?? "—"}`}
+      meta={[
+        { key: "drop", value: days.length > 0 ? `${dayIndex + 1}/${days.length}` : "0/0" },
+        { key: "señales", value: visible.length, optional: true },
+      ]}
+      command={{ label: "/", onTrigger: () => searchRef.current?.focus(), ariaLabel: "Enfocar búsqueda" }}
+      footer={
+        <ConsoleStatusBar
+          pill={{ label: "NETFEED" }}
+          prompt="$"
+          meta={statusMeta}
+          hints="◂ ▸ días · / busca · esc limpia"
+          scope={{ wave: "composite", tone: "accent" }}
+        />
+      }
+    >
+      <div class={styles.feedBody}>
         {/* ───────── day nav + search ───────── */}
         <div class={styles.controls}>
           <div class={styles.dayNav}>
@@ -328,13 +341,7 @@ export function NetFeed() {
             </div>
           </div>
         )}
-
-        {/* ───────── footer HUD ───────── */}
-        <footer class={styles.footer}>
-          <span class={styles.pill}>NETFEED</span>
-          <span class={styles.hint}>◂ ▸ días · / busca · esc limpia</span>
-        </footer>
       </div>
-    </CRTSurface>
+    </ConsoleFrame>
   );
 }

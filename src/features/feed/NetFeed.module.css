@@ -6,16 +6,18 @@
    Adaptado de ~/projects/mikoshi-design/src/surfaces/feed/NetFeed.module.css.
    ════════════════════════════════════════════════════════════════════ */
 
-.crt {
-  min-height: 100vh;
-}
-
+/* El cuerpo del feed es el área scrollable INTERNA del tubo: la cabecera y el
+   footer del ConsoleFrame quedan fijos, scrollea sólo esto. */
 .feedBody {
   --cols: 2.8rem minmax(0, 1fr);
   position: relative;
   isolation: isolate;
+  width: 100%;
   max-width: 920px;
+  height: 100%;
+  min-height: 0;
   margin: 0 auto;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--mks-space-5);
@@ -24,25 +26,10 @@
   color: var(--mks-text);
 }
 
-/* ───────── header ───────── */
-
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mks-space-2);
-  border-bottom: 1px solid var(--mks-accent-line);
-  padding-bottom: var(--mks-space-3);
-}
-
+/* La marca de neón vive ahora en el raíl superior del ConsoleFrame. */
 .brand {
-  font-size: var(--mks-text-display-md);
-}
-
-.sub {
-  font-size: var(--mks-text-2xs);
-  letter-spacing: var(--mks-tracking-hud);
-  text-transform: uppercase;
-  color: var(--mks-text-muted);
+  font-size: var(--mks-text-xl);
+  letter-spacing: var(--mks-tracking-wide);
 }
 
 /* ───────── day nav + search ───────── */
@@ -416,33 +403,6 @@
   92% { transform: translateX(-0.5px); }
 }
 
-/* ───────── footer HUD ───────── */
-
-.footer {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--mks-space-3);
-  border-top: 1px solid var(--mks-border);
-  padding-top: var(--mks-space-3);
-  font-size: var(--mks-text-2xs);
-  letter-spacing: var(--mks-tracking-hud);
-  text-transform: uppercase;
-}
-
-.pill {
-  color: var(--mks-accent);
-  border: 1px solid var(--mks-accent-line);
-  border-radius: var(--mks-radius-sm);
-  padding: 2px 8px;
-  text-shadow: 0 0 6px var(--mks-accent-glow);
-}
-
-.hint {
-  color: var(--mks-text-muted);
-}
-
 /* ───────── responsive / mobile ───────── */
 
 @media (max-width: 560px) {
@@ -460,7 +420,7 @@
     order: 2;
   }
   .brand {
-    font-size: var(--mks-text-display-sm);
+    font-size: var(--mks-text-md);
   }
   .bracketTL,
   .bracketBR {

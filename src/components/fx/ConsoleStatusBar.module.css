@@ -1,0 +1,107 @@
+/* ConsoleStatusBar — el raíl REPL / estado inferior. Pill de modo + prompt de
+ * terminal + osciloscopio.
+ * Portado de ~/projects/mikoshi-design/src/components/console/ConsoleStatusBar.module.css. */
+
+.status {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  border-top: 1px solid var(--mks-accent-line);
+  background: var(--mks-bg-overlay-bottom);
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-md);
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--mks-space-3);
+  font-size: var(--mks-text-sm);
+  font-weight: 600;
+  letter-spacing: var(--mks-tracking-wide);
+  color: var(--mks-bg);
+  background: var(--mks-accent);
+  white-space: nowrap;
+}
+
+.pillOk {
+  background: var(--mks-ok);
+}
+.pillWarn {
+  background: var(--mks-warn);
+}
+.pillSecondary {
+  background: var(--mks-secondary);
+}
+.pillDanger {
+  background: var(--mks-danger);
+}
+
+.repl {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--mks-space-2);
+  min-width: 0;
+  padding: var(--mks-space-2) var(--mks-space-3);
+}
+
+.prompt {
+  color: var(--mks-accent);
+  flex: none;
+}
+
+.idleCaret {
+  width: 7px;
+  height: 1.05em;
+  background: var(--mks-accent);
+  box-shadow: 0 0 8px var(--mks-accent-glow);
+  animation: global(mks-caret-blink) 1.1s steps(1) infinite;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--mks-space-3);
+  margin-left: auto;
+  padding-left: var(--mks-space-3);
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--mks-text-muted);
+  font-size: var(--mks-text-sm);
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  gap: var(--mks-space-3);
+  padding: 0 var(--mks-space-3);
+  border-left: 1px solid var(--mks-border);
+}
+
+.hints {
+  font-size: var(--mks-text-2xs);
+  color: var(--mks-text-muted);
+  white-space: nowrap;
+}
+
+.scope {
+  width: 120px;
+  height: 26px;
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .hints {
+    display: none;
+  }
+  .scope {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .idleCaret {
+    animation: none;
+  }
+}

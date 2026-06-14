@@ -1,0 +1,243 @@
+/*
+ * ConsoleFrame — chrome de tubo CRT reutilizable. Un tubo de fósforo con un
+ * raíl de cabecera de marca, un slot de cuerpo que aloja una aplicación, y un
+ * raíl de footer para una línea de estado / REPL. Todo tematizado vía --mks-*.
+ * Portado de ~/projects/mikoshi-design/src/components/console/ConsoleFrame.module.css.
+ */
+
+.shell {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  font-family: var(--mks-font-mono);
+  color: var(--mks-text);
+  background:
+    radial-gradient(120% 80% at 50% -10%, var(--mks-accent-tint), transparent 60%),
+    linear-gradient(180deg, var(--mks-bg-surface), var(--mks-bg));
+  border: 1px solid var(--mks-border-strong);
+  border-radius: var(--mks-radius-lg);
+  /* Bisel: un fino reborde de luz de fósforo + una viñeta interior profunda
+     para que la pantalla lea como un tubo curvado, no un panel plano. */
+  box-shadow:
+    inset 0 0 6px rgba(120, 255, 200, 0.06),
+    inset 0 0 140px rgba(0, 0, 0, 0.6),
+    var(--mks-shadow-soft);
+}
+
+/* Llena el viewport menos la banda --mks-space-5 del decorador global. */
+.fullscreen {
+  height: calc(100dvh - 2 * var(--mks-space-5, 24px));
+  min-height: 540px;
+}
+
+/*
+ * Capa CRT — pointer-events:none, aria-hidden. Tres capas apiladas venden el tubo:
+ *   .scan          scanlines + máscara de rejilla de apertura + viñeta de tubo,
+ *                  con un parpadeo lento de brillo de fósforo
+ *   .scan::before  la banda de refresco vertical rodante
+ *   .scan::after   glare de cristal curvado + franja de convergencia de borde
+ */
+.scan {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.22) 0,
+      rgba(0, 0, 0, 0.22) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0,
+      rgba(255, 255, 255, 0.03) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(120% 120% at 50% 50%, transparent 54%, rgba(0, 0, 0, 0.5) 100%);
+  mix-blend-mode: multiply;
+  animation: con-flicker 6s linear infinite;
+}
+
+.scan::before {
+  content: "";
+  position: absolute;
+  inset: -25% 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(140, 255, 210, 0.05) 46%,
+    rgba(200, 255, 235, 0.11) 50%,
+    rgba(140, 255, 210, 0.05) 54%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+  animation: con-roll 7s linear infinite;
+}
+
+.scan::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(80% 55% at 28% 0%, rgba(180, 255, 230, 0.08), transparent 60%),
+    linear-gradient(90deg, rgba(255, 70, 70, 0.06) 0, transparent 3.5%),
+    linear-gradient(270deg, rgba(70, 170, 255, 0.06) 0, transparent 3.5%);
+  mix-blend-mode: screen;
+}
+
+@keyframes con-roll {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* Mayormente estable, con breves caídas de "hum" de red — el tubo respirando. */
+@keyframes con-flicker {
+  0%,
+  88%,
+  100% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 0.85;
+  }
+  92% {
+    opacity: 1;
+  }
+  95% {
+    opacity: 0.92;
+  }
+  97% {
+    opacity: 1;
+  }
+}
+
+/* ───────────────────────────────────────────────────────────── header */
+.header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--mks-space-4);
+  padding: var(--mks-space-2) var(--mks-space-4);
+  border-bottom: 1px solid var(--mks-accent-line);
+  background: linear-gradient(180deg, var(--mks-bg-overlay-top), transparent);
+}
+
+.brandWrap {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mks-space-3);
+  min-width: 0;
+}
+
+.brand {
+  font-size: var(--mks-text-xl);
+  letter-spacing: var(--mks-tracking-wide);
+}
+
+.brandSub {
+  color: var(--mks-text-muted);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.headMeta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--mks-space-4);
+  font-size: var(--mks-text-xs);
+  color: var(--mks-text-muted);
+}
+
+.metaItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--mks-space-1);
+  white-space: nowrap;
+}
+
+.metaKey {
+  color: var(--mks-accent);
+  opacity: 0.7;
+}
+
+.metaVal {
+  color: var(--mks-text);
+}
+
+.kbdHint {
+  font: inherit;
+  font-size: var(--mks-text-xs);
+  letter-spacing: var(--mks-tracking-wide);
+  color: var(--mks-text-muted);
+  background: var(--mks-frame-bg-chip-idle);
+  border: 1px solid var(--mks-border-strong);
+  border-radius: var(--mks-radius-sm);
+  padding: 2px var(--mks-space-2);
+  cursor: pointer;
+  transition: color var(--mks-dur-fast) var(--mks-ease),
+    border-color var(--mks-dur-fast) var(--mks-ease);
+}
+
+.kbdHint:hover {
+  color: var(--mks-accent);
+  border-color: var(--mks-accent-line);
+}
+
+/* ─────────────────────────────────────────────────────────────── body */
+.body {
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* La app embebida debe poder llenar el slot. */
+.body > :only-child {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ───────────────────────────────────────────────────────────── footer */
+.footer {
+  position: relative;
+  z-index: 3;
+}
+
+/* Se ocultan primero en anchos estrechos. */
+@media (max-width: 560px) {
+  .optional {
+    display: none;
+  }
+}
+
+/* ──────────────────────────────────────────────────── reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  /* Mantén el CRT estático (scanlines, viñeta, glare); cae el movimiento. */
+  .scan {
+    animation: none;
+  }
+  .scan::before {
+    animation: none;
+    opacity: 0;
+  }
+}

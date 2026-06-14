@@ -1,0 +1,18 @@
+/* Canvas del osciloscopio. El color de la traza es el `color` del elemento y
+ * el borrado de persistencia usa su `background-color` — ambos leídos en
+ * draw-time, así sigue los cambios de tema sin re-montar.
+ * Portado de ~/projects/mikoshi-design/src/components/fx/Oscilloscope.module.css. */
+
+.scope {
+  display: block;
+  width: 100%;
+  color: var(--mks-accent);
+  background-color: var(--mks-bg);
+  border: 1px solid var(--mks-border-strong);
+  border-radius: var(--mks-radius-md);
+}
+
+.accent { color: var(--mks-accent); }
+.tertiary { color: var(--mks-tertiary); }
+.danger { color: var(--mks-danger); }
+.ok { color: var(--mks-ok); }
