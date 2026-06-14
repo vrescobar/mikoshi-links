@@ -1,31 +1,112 @@
-/* Glitch RGB-split: dos pseudo-capas desplazadas en rojo/cian al hacer hover. */
+/* RGB-split glitch. Las dos capas fantasma se recortan en franjas horizontales
+   que cizallan en ritmos independientes; el texto base no se mueve para que la
+   palabra siga siendo legible. Los tonos salen de los tokens.
+   Portado de mikoshi-design/GlitchText.module.css. */
+
 .glitch {
   position: relative;
   display: inline-block;
+  font-family: var(--mks-font-mono);
+  letter-spacing: var(--mks-tracking-normal);
+  white-space: pre;
 }
 
-.glitch::before,
-.glitch::after {
-  content: attr(data-text);
+.glitch__base {
+  position: relative;
+  z-index: 1;
+}
+
+.glitch__layer {
   position: absolute;
   inset: 0;
-  clip-path: inset(0);
-  opacity: 0;
+  z-index: 0;
   pointer-events: none;
+  opacity: 0;
 }
 
-.glitch:hover::before {
-  color: var(--mks-danger);
-  transform: translateX(-1.5px);
-  opacity: 0.7;
+.glitch__layer--a {
+  color: var(--mks-accent);
+  text-shadow: 0 0 4px var(--mks-accent-glow);
 }
-.glitch:hover::after {
-  color: var(--mks-secondary);
-  transform: translateX(1.5px);
-  opacity: 0.7;
+.glitch__layer--b {
+  color: var(--mks-tertiary);
+  text-shadow: 0 0 4px var(--mks-tertiary-glow);
+}
+
+/* ── Disparadores ─────────────────────────────────────────────────────── */
+
+.glitch--hover:hover .glitch__layer--a,
+.glitch--hover:focus-visible .glitch__layer--a,
+.glitch--always .glitch__layer--a {
+  opacity: 0.9;
+  animation: glitch-slice-a 0.72s steps(2, jump-none) infinite;
+}
+
+.glitch--hover:hover .glitch__layer--b,
+.glitch--hover:focus-visible .glitch__layer--b,
+.glitch--always .glitch__layer--b {
+  opacity: 0.9;
+  animation: glitch-slice-b 0.54s steps(2, jump-none) infinite;
+}
+
+.glitch--hover:hover .glitch__base,
+.glitch--hover:focus-visible .glitch__base,
+.glitch--always .glitch__base {
+  animation: glitch-jitter 0.9s steps(2, jump-none) infinite;
+}
+
+/* Modo intervalo: bucle largo donde la ráfaga ocupa una ventana estrecha, así
+   el texto está tranquilo ~90% del tiempo y se corrompe en espasmos. */
+.glitch--interval .glitch__layer--a {
+  animation: glitch-burst-a 5.2s steps(2, jump-none) infinite;
+}
+.glitch--interval .glitch__layer--b {
+  animation: glitch-burst-b 5.2s steps(2, jump-none) infinite;
+}
+
+/* ── Keyframes ────────────────────────────────────────────────────────── */
+
+@keyframes glitch-slice-a {
+  0%   { clip-path: inset(12% 0 61% 0); transform: translate(-3px, -1px); }
+  20%  { clip-path: inset(44% 0 30% 0); transform: translate(3px, 1px); }
+  40%  { clip-path: inset(80% 0 4% 0);  transform: translate(-2px, 0); }
+  60%  { clip-path: inset(2% 0 88% 0);  transform: translate(2px, 1px); }
+  80%  { clip-path: inset(58% 0 20% 0); transform: translate(-3px, 0); }
+  100% { clip-path: inset(30% 0 52% 0); transform: translate(3px, -1px); }
+}
+
+@keyframes glitch-slice-b {
+  0%   { clip-path: inset(70% 0 8% 0);  transform: translate(3px, 1px); }
+  25%  { clip-path: inset(6% 0 76% 0);  transform: translate(-3px, 0); }
+  50%  { clip-path: inset(38% 0 42% 0); transform: translate(2px, -1px); }
+  75%  { clip-path: inset(86% 0 2% 0);  transform: translate(-2px, 1px); }
+  100% { clip-path: inset(16% 0 64% 0); transform: translate(3px, 0); }
+}
+
+@keyframes glitch-jitter {
+  0%, 88%, 100% { transform: translate(0, 0); }
+  90% { transform: translate(1px, 0); }
+  94% { transform: translate(-1px, 0); }
+}
+
+/* Variantes ráfaga: visibles sólo en la ventana 84%→96% del bucle. */
+@keyframes glitch-burst-a {
+  0%, 83.9%, 96.1%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); transform: none; }
+  84% { opacity: 0.9; clip-path: inset(12% 0 61% 0); transform: translate(-3px, -1px); }
+  88% { opacity: 0.9; clip-path: inset(64% 0 12% 0); transform: translate(3px, 1px); }
+  92% { opacity: 0.9; clip-path: inset(30% 0 48% 0); transform: translate(-2px, 0); }
+  96% { opacity: 0.9; clip-path: inset(78% 0 6% 0);  transform: translate(2px, 1px); }
+}
+
+@keyframes glitch-burst-b {
+  0%, 83.9%, 96.1%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); transform: none; }
+  84% { opacity: 0.9; clip-path: inset(70% 0 8% 0);  transform: translate(3px, 1px); }
+  89% { opacity: 0.9; clip-path: inset(8% 0 74% 0);  transform: translate(-3px, 0); }
+  93% { opacity: 0.9; clip-path: inset(46% 0 34% 0); transform: translate(2px, -1px); }
+  96% { opacity: 0.9; clip-path: inset(20% 0 60% 0); transform: translate(-2px, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glitch::before,
-  .glitch::after { display: none; }
+  .glitch__layer { animation: none; opacity: 0; }
+  .glitch__base { animation: none; }
 }

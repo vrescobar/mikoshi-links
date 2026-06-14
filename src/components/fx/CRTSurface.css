@@ -1,46 +1,101 @@
-/* Capa CRT. Las scanlines + viñeta son baratas; la banda rodante es decorativa
-   (loop). Inspiración: NetFeed.module.css .scan en mikoshi-design. */
+/* Superficie de monitor CRT. Pila de capas (abajo → arriba):
+     .crt__screen (contenido) → scanlines → band (refresco) → vignette
+   Portado de mikoshi-design/CRTSurface.module.css. */
+
 .crt {
   position: relative;
+  overflow: hidden;
   isolation: isolate;
+  background: var(--mks-bg);
+  transform-origin: 50% 50%;
 }
 
-.crt__scan {
+.crt--curved {
+  border-radius: var(--mks-radius-lg);
+  /* El sombreado de esquinas finge el barril del cristal. */
+  box-shadow:
+    inset 0 0 64px rgba(0, 0, 0, 0.55),
+    inset 0 0 6px rgba(0, 0, 0, 0.8);
+}
+
+.crt__screen {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+}
+
+/* ── Scanlines (siempre activas — SON el componente) ──────────────────── */
+
+.crt__scanlines {
   position: absolute;
   inset: 0;
-  pointer-events: none;
   z-index: 2;
-  background:
-    repeating-linear-gradient(
-      0deg,
-      rgba(0, 0, 0, 0.1) 0,
-      rgba(0, 0, 0, 0.1) 1px,
-      transparent 1px,
-      transparent 3px
-    ),
-    radial-gradient(130% 130% at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.42) 100%);
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--mks-scanlines-stripe) 0,
+    var(--mks-scanlines-stripe) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode: screen;
 }
 
-.crt__scan::before {
-  /* Banda de refresco rodante en el tono accent. */
-  content: "";
+/* ── Banda de refresco rodante ────────────────────────────────────────── */
+
+.crt__band {
   position: absolute;
-  inset: 0;
+  inset: -20% 0;
+  z-index: 3;
+  pointer-events: none;
   background: linear-gradient(
-    180deg,
-    transparent 0,
-    var(--mks-accent-tint) 50%,
+    to bottom,
+    transparent 0%,
+    var(--mks-accent-tint) 42%,
+    var(--mks-accent-soft) 50%,
+    var(--mks-accent-tint) 58%,
     transparent 100%
   );
-  height: 30%;
-  animation: crt-roll 8s linear infinite;
+  background-size: 100% 18%;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  animation: crt-band 7.5s linear infinite;
 }
 
-@keyframes crt-roll {
-  from { transform: translateY(-120%); }
-  to { transform: translateY(420%); }
+@keyframes crt-band {
+  0%   { background-position: 0 -22%; }
+  100% { background-position: 0 122%; }
+}
+
+/* ── Viñeta ───────────────────────────────────────────────────────────── */
+
+.crt__vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 58%,
+    rgba(0, 0, 0, 0.18) 86%,
+    rgba(0, 0, 0, 0.42) 100%
+  );
+}
+
+/* ── Parpadeo de fósforo ──────────────────────────────────────────────── */
+
+.crt__screen--flicker {
+  animation: crt-flicker 0.18s steps(2, jump-none) infinite;
+}
+
+@keyframes crt-flicker {
+  0%   { opacity: 1; }
+  100% { opacity: 0.972; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .crt__scan::before { animation: none; opacity: 0; }
+  .crt__band,
+  .crt__screen--flicker {
+    animation: none;
+  }
 }

@@ -43,16 +43,16 @@ Leyenda: 🟢 listo · 🟡 stub/parcial · ⚪ pendiente.
 - [x] Validación Zod (`@hono/zod-validator`) + envelope de error consistente.
 - [x] Tests: auth (401/503), validación, creación con tags nuevos/reutilizados.
 
-## Épica D — Portada NetFeed (Preact) ⚪
+## Épica D — Portada NetFeed (Preact) 🟢 (hecho)
 
-- [ ] Carga del día + estado de carga/error/vacío (base ya en el stub).
-- [ ] Navegación entre días `◂ / ▸` + atajo de teclado.
-- [ ] Búsqueda difusa con foco por `/` (Fuse ya cableado).
-- [ ] Chips de tag con su color; filtro por tag al hacer click.
-- [ ] FX al máximo (sin escatimar): brackets HUD, glitch aleatorio por fila,
-      cascade en entrada, scanlines, banda de refresco, grano. (`components/fx/*`
-      están como stubs — completarlos contra los originales de mikoshi-design.)
-- [ ] Responsive (≤560px) + accesibilidad (teclado end-to-end, prefers-reduced-motion).
+- [x] Carga del día + estado de carga/error/vacío (base ya en el stub).
+- [x] Navegación entre días `◂ / ▸` + atajo de teclado (◂▸/h l, / busca, esc limpia).
+- [x] Búsqueda difusa con foco por `/` (Fuse ya cableado).
+- [x] Chips de tag con su color; filtro por tag al hacer click (toolbar + en fila).
+- [x] FX al máximo (sin escatimar): brackets HUD, glitch aleatorio por fila,
+      cascade en entrada, scanlines, banda de refresco, grano, neón con letras
+      fundidas. (`components/fx/*` completados contra los originales de mikoshi-design.)
+- [x] Responsive (≤560px) + accesibilidad (teclado end-to-end, prefers-reduced-motion).
 
 ## Épica E — Skill `links` (write-path) 🟢 (hecho)
 

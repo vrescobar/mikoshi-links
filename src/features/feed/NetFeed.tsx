@@ -1,35 +1,109 @@
 // NetFeed — la portada: una PÁGINA POR DÍA de noticias, con búsqueda difusa y
 // tags coloreados. Adaptado del surface NetFeed de ~/projects/mikoshi-design
-// (React → Preact), SIN las columnas de puntos (PTS) ni comentarios (⌗): aquí
-// no hay usuarios. Se conserva el lenguaje visual (CRT, neón, cascade).
-//
-// STUB de scaffolding: estructura + estado + carga de datos contra src/lib/api.ts,
-// con estado vacío. La implementación rica (teclado j/k, glitch aleatorio,
-// brackets HUD, navegación de días pulida) está descrita en TASKS.md (épica D).
-import { useEffect, useMemo, useState } from "preact/hooks";
-import { api, type LinkItem } from "../../lib/api";
+// (React → Preact), SIN columnas de puntos (PTS), comentarios (⌗) ni hilos:
+// aquí no hay usuarios. Se conserva el lenguaje visual (CRT, neón, glitch
+// aleatorio por fila, interferencia, cascade, brackets HUD).
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { api, type LinkItem, type Tag } from "../../lib/api";
 import { fuzzySearch, makeFuse } from "../../lib/fuzzy";
+import { useReducedMotion } from "../../lib/useReducedMotion";
 import { CRTSurface } from "../../components/fx/CRTSurface";
-import { NeonSign } from "../../components/fx/NeonSign";
-import { GlitchText } from "../../components/fx/GlitchText";
+import { NeonSign, type NeonFlicker } from "../../components/fx/NeonSign";
+import { GlitchText, type GlitchTrigger } from "../../components/fx/GlitchText";
 import styles from "./NetFeed.module.css";
 
+const BRAND = "mikoshi · links";
+
+/** Corrupción por-fila (por día): unos pocos enlaces con glitch RGB, otros con
+ *  un barrido de "interferencia". Aleatorio en cada carga, pero todo es
+ *  animación que colapsa bajo prefers-reduced-motion. */
+interface RowFx {
+  glitch: Set<string>;
+  interfere: Set<string>;
+  triggers: Record<string, GlitchTrigger>;
+}
+
+function rollRowFx(links: LinkItem[]): RowFx {
+  const glitch = new Set<string>();
+  const interfere = new Set<string>();
+  const triggers: Record<string, GlitchTrigger> = {};
+  for (const l of links) {
+    const r = Math.random();
+    if (r < 0.22) {
+      glitch.add(l.id);
+      triggers[l.id] = Math.random() < 0.3 ? "always" : "interval";
+    } else if (r < 0.38) {
+      interfere.add(l.id);
+    }
+  }
+  // Garantiza al menos un enlace corrupto para dar sabor.
+  if (glitch.size === 0 && links.length > 0) {
+    const pick = links[Math.floor(Math.random() * links.length)]!;
+    glitch.add(pick.id);
+    triggers[pick.id] = "interval";
+  }
+  return { glitch, interfere, triggers };
+}
+
+/** El rótulo neón estrena un patrón de fallo en cada carga: hum o tubo muerto. */
+function rollNeon(text: string): { flicker: NeonFlicker; broken: number[] } {
+  const flicker: NeonFlicker = Math.random() < 0.5 ? "unstable" : "subtle";
+  const broken: number[] = [];
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charAt(i) !== " " && Math.random() < 0.14) broken.push(i);
+  }
+  return { flicker, broken };
+}
+
+/** Paleta de tags presentes en el día (únicos por label, conservan su color). */
+function dayTags(links: LinkItem[]): Tag[] {
+  const seen = new Map<string, Tag>();
+  for (const l of links) for (const t of l.tags) if (!seen.has(t.label)) seen.set(t.label, t);
+  return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label));
+}
+
 export function NetFeed() {
-  const [day, setDay] = useState<string | null>(null);
+  const reduced = useReducedMotion();
+  const [days, setDays] = useState<string[]>([]);
+  const [daysLoaded, setDaysLoaded] = useState(false);
+  const [dayIndex, setDayIndex] = useState(0);
   const [links, setLinks] = useState<LinkItem[]>([]);
   const [query, setQuery] = useState("");
+  const [activeTag, setActiveTag] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  // Carga del día (o el más reciente si day === null).
+  const day = days[dayIndex] ?? null;
+
+  // 1) Lista de días (eje de la paginación), una vez.
   useEffect(() => {
     let alive = true;
-    setLoading(true);
     api
-      .links(day ?? undefined)
+      .days()
+      .then((r) => alive && setDays(r.days))
+      .catch((e: unknown) => alive && setError(String(e)))
+      .finally(() => alive && setDaysLoaded(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // 2) Noticias del día seleccionado. Resetea filtros transitorios al cambiar.
+  useEffect(() => {
+    if (!day) {
+      setLinks([]);
+      if (daysLoaded) setLoading(false);
+      return;
+    }
+    let alive = true;
+    setLoading(true);
+    setActiveTag(null);
+    setQuery("");
+    api
+      .links(day)
       .then((feed) => {
         if (!alive) return;
-        setDay(feed.day ?? day);
         setLinks(feed.links ?? []);
         setError(null);
       })
@@ -38,65 +112,228 @@ export function NetFeed() {
     return () => {
       alive = false;
     };
-  }, [day]);
+  }, [day, daysLoaded]);
+
+  const neon = useMemo(() => rollNeon(BRAND), []);
+  const rowFx = useMemo(() => rollRowFx(links), [links]);
+  const tags = useMemo(() => dayTags(links), [links]);
 
   const fuse = useMemo(() => makeFuse(links), [links]);
-  const visible = useMemo(() => fuzzySearch(fuse, query), [fuse, query]);
+  const searched = useMemo(() => fuzzySearch(fuse, query), [fuse, query]);
+  const visible = useMemo(
+    () => (activeTag ? searched.filter((l) => l.tags.some((t) => t.label === activeTag)) : searched),
+    [searched, activeTag],
+  );
+
+  // Navegación de días: días ordenados DESC ⇒ índice mayor = más antiguo.
+  const canOlder = dayIndex < days.length - 1;
+  const canNewer = dayIndex > 0;
+  const goDay = (next: number) => {
+    if (next < 0 || next >= days.length) return;
+    setDayIndex(next);
+  };
+
+  const toggleTag = (label: string) => setActiveTag((cur) => (cur === label ? null : label));
+
+  // Atajos globales (ignorados al escribir): ◂/▸ días, "/" busca, Esc limpia.
+  const live = useRef({ dayIndex, canOlder, canNewer });
+  live.current = { dayIndex, canOlder, canNewer };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) {
+        if (e.key === "Escape") (t as HTMLInputElement).blur();
+        return;
+      }
+      const s = live.current;
+      switch (e.key) {
+        case "ArrowLeft":
+        case "h":
+          if (s.canOlder) {
+            e.preventDefault();
+            goDay(s.dayIndex + 1);
+          }
+          break;
+        case "ArrowRight":
+        case "l":
+          if (s.canNewer) {
+            e.preventDefault();
+            goDay(s.dayIndex - 1);
+          }
+          break;
+        case "/":
+          e.preventDefault();
+          searchRef.current?.focus();
+          break;
+        case "Escape":
+          setQuery("");
+          setActiveTag(null);
+          break;
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // Vinculado una vez: los handlers leen estado fresco vía live.current.
+  }, []);
+
+  const empty = daysLoaded && days.length === 0;
 
   return (
-    <CRTSurface>
-      <div class={styles.shell}>
-        <header class={styles.head}>
-          <NeonSign as="h1" text="mikoshi · links" tone="accent" />
-          {day && <span class={styles.day}>{day}</span>}
-          <input
-            class={styles.search}
-            type="search"
-            placeholder="/ buscar…"
-            value={query}
-            onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
-            aria-label="Búsqueda difusa"
+    <CRTSurface class={styles.crt}>
+      <div class={styles.feedBody}>
+        {/* ───────── header ───────── */}
+        <header class={styles.header}>
+          <NeonSign
+            as="h1"
+            class={styles.brand}
+            text={BRAND}
+            tone="accent"
+            flicker={neon.flicker}
+            brokenLetters={neon.broken}
           />
+          <span class={styles.sub}>
+            DAILY DROP · {day ?? "—"} · {visible.length} SEÑALES
+            {query || activeTag ? " · FILTRADO" : ""}
+          </span>
         </header>
 
-        {/* TODO(impl): controles ◂/▸ de navegación entre días (épica D). */}
+        {/* ───────── day nav + search ───────── */}
+        <div class={styles.controls}>
+          <div class={styles.dayNav}>
+            <button
+              type="button"
+              class={styles.dayBtn}
+              onClick={() => goDay(dayIndex + 1)}
+              disabled={!canOlder}
+              aria-label="Día anterior"
+            >
+              ◂
+            </button>
+            <span class={styles.dayLabel}>
+              <span class={styles.dayDate}>{day ?? "—"}</span>
+              <span class={styles.dayIndex}>
+                {days.length > 0 ? `${dayIndex + 1}/${days.length}` : "0/0"}
+              </span>
+            </span>
+            <button
+              type="button"
+              class={styles.dayBtn}
+              onClick={() => goDay(dayIndex - 1)}
+              disabled={!canNewer}
+              aria-label="Día siguiente"
+            >
+              ▸
+            </button>
+          </div>
 
-        {loading && <p class={styles.note}>cargando despachos…</p>}
-        {error && <p class={styles.note}>error: {error}</p>}
-        {!loading && !error && visible.length === 0 && (
-          <p class={styles.note}>sin noticias todavía — mikoshi aún no ha publicado nada.</p>
+          <div class={styles.searchWrap}>
+            <span class={styles.searchPrompt} aria-hidden="true">
+              ⌕
+            </span>
+            <input
+              ref={searchRef}
+              class={styles.search}
+              type="search"
+              placeholder="buscar en este drop…  ( / )"
+              value={query}
+              onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
+              aria-label="Búsqueda difusa"
+            />
+          </div>
+        </div>
+
+        {/* ───────── tag filter chips ───────── */}
+        {tags.length > 0 && (
+          <div class={styles.tagGroup} role="group" aria-label="Filtrar por tag">
+            <button
+              type="button"
+              class={`${styles.tagChip} ${activeTag === null ? styles.tagOn : ""}`}
+              onClick={() => setActiveTag(null)}
+            >
+              ✦ TODO
+            </button>
+            {tags.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                class={`${styles.tagChip} ${activeTag === t.label ? styles.tagOn : ""}`}
+                style={{ ["--tag-color" as string]: t.color }}
+                aria-pressed={activeTag === t.label}
+                onClick={() => toggleTag(t.label)}
+              >
+                {t.glyph ? `${t.glyph} ` : ""}
+                {t.label}
+              </button>
+            ))}
+          </div>
         )}
 
-        <ol class={styles.list}>
-          {visible.map((link, i) => (
-            <li
-              key={link.id}
-              class={styles.row}
-              style={{ ["--mks-i" as string]: i }}
-            >
-              <span class={styles.rank}>{i + 1}</span>
-              <div class={styles.dispatch}>
-                <a class={styles.title} href={link.url} target="_blank" rel="noreferrer">
-                  <GlitchText text={link.title} />
-                </a>
-                <span class={styles.domain}>{link.domain}</span>
-                <span class={styles.tags}>
-                  {link.tags.map((t) => (
-                    <span
-                      key={t.id}
-                      class={styles.tag}
-                      style={{ ["--tag-color" as string]: t.color }}
-                      title={t.label}
-                    >
-                      {t.glyph ? `${t.glyph} ` : ""}
-                      {t.label}
-                    </span>
-                  ))}
-                </span>
+        {/* ───────── estados ───────── */}
+        {loading && <p class={styles.note}>cargando despachos…</p>}
+        {error && <p class={styles.note}>error: {error}</p>}
+        {empty && <p class={styles.note}>sin noticias todavía — mikoshi aún no ha publicado nada.</p>}
+        {!loading && !error && !empty && visible.length === 0 && (
+          <p class={styles.note}>// SIN SEÑAL EN ESTE CANAL</p>
+        )}
+
+        {/* ───────── neon table ───────── */}
+        {visible.length > 0 && (
+          <div class={styles.tableWrap}>
+            <span class={styles.bracketTL} aria-hidden="true" />
+            <span class={styles.bracketBR} aria-hidden="true" />
+            <div class={styles.table}>
+              <div class={styles.head} aria-hidden="true">
+                <span class={styles.hRank}>#</span>
+                <span class={styles.hMain}>DESPACHO</span>
               </div>
-            </li>
-          ))}
-        </ol>
+              <ol class={styles.list}>
+                {visible.map((link, i) => (
+                  <li
+                    key={link.id}
+                    class={`${styles.row} ${rowFx.interfere.has(link.id) ? styles.interference : ""}`}
+                    style={{ ["--mks-i" as string]: i }}
+                  >
+                    <span class={styles.rank}>{String(i + 1).padStart(2, "0")}</span>
+                    <div class={styles.main}>
+                      <a class={styles.title} href={link.url} target="_blank" rel="noreferrer">
+                        {!reduced && rowFx.glitch.has(link.id) ? (
+                          <GlitchText text={link.title} trigger={rowFx.triggers[link.id] ?? "interval"} />
+                        ) : (
+                          link.title
+                        )}
+                        <span class={styles.domain}>({link.domain})</span>
+                      </a>
+                      {link.summary && <p class={styles.summary}>{link.summary}</p>}
+                      {link.tags.length > 0 && (
+                        <div class={styles.tags}>
+                          {link.tags.map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              class={`${styles.tag} ${activeTag === t.label ? styles.tagActive : ""}`}
+                              style={{ ["--tag-color" as string]: t.color }}
+                              onClick={() => toggleTag(t.label)}
+                              title={`Filtrar por ${t.label}`}
+                            >
+                              {t.glyph ? `${t.glyph} ` : ""}
+                              {t.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )}
+
+        {/* ───────── footer HUD ───────── */}
+        <footer class={styles.footer}>
+          <span class={styles.pill}>NETFEED</span>
+          <span class={styles.hint}>◂ ▸ días · / busca · esc limpia</span>
+        </footer>
       </div>
     </CRTSurface>
   );

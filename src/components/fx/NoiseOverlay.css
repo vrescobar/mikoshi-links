@@ -1,11 +1,20 @@
-/* Grano fijo a pantalla completa. blend soft-light para integrarse con el fondo. */
+/* Capa de grano de película, fija a pantalla completa. Siempre decorativa,
+   nunca interactiva. Portado de mikoshi-design/NoiseOverlay.module.css. */
 .noise {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
   pointer-events: none;
   z-index: var(--mks-z-overlay);
+}
+
+.noise--soft-light {
   mix-blend-mode: soft-light;
 }
-.noise svg {
-  display: block;
+.noise--screen {
+  mix-blend-mode: screen;
+}
+.noise--overlay {
+  mix-blend-mode: overlay;
 }
