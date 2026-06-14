@@ -1,7 +1,7 @@
 // CommandPalette — buscador FUZZY tipo terminal (overlay) abierto con Ctrl/Cmd+K.
 // Busca sobre TODA la base de datos (todos los días, no sólo el visible): teclea,
 // navega con ↑/↓, INTRO abre el enlace en una pestaña nueva, ESC aborta. Piel
-// "mikoshi:~$" con caret de bloque; resultados como líneas de shell con el día.
+// "salmorejo:~$" con caret de bloque; resultados como líneas de shell con el día.
 //
 // Adaptado de ~/projects/mikoshi-design/src/components/feedback/CommandPalette.tsx
 // (React → Preact): aquí las entradas son enlaces y el ranking es Fuse.js (el
@@ -55,10 +55,10 @@ export function CommandPalette({ open, onClose, links }: CommandPaletteProps) {
   }
 
   return (
-    <Overlay title="mikoshi shell" open={open} onClose={onClose}>
+    <Overlay title="salmorejo shell" open={open} onClose={onClose}>
       <div class={styles.shellRow}>
         <span class={styles.shellPrompt} aria-hidden="true">
-          mikoshi:~$
+          salmorejo:~$
         </span>
         <input
           type="text"
@@ -78,7 +78,7 @@ export function CommandPalette({ open, onClose, links }: CommandPaletteProps) {
       </div>
       <ul id="palette-list" role="listbox" class={styles.shellList}>
         {results.length === 0 && (
-          <li class={styles.empty}>{`mikoshi: sin señal: ${query || "—"}`}</li>
+          <li class={styles.empty}>{`salmorejo: sin señal: ${query || "—"}`}</li>
         )}
         {results.map((link, i) => (
           <li

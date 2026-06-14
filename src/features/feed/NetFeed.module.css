@@ -130,7 +130,8 @@
   font-family: var(--mks-font-mono);
   font-size: var(--mks-text-sm);
   padding: var(--mks-space-2) 0;
-  caret-color: var(--mks-accent);
+  caret-color: transparent;
+  cursor: pointer;
 }
 .search:focus {
   outline: none;
@@ -335,11 +336,27 @@
   max-width: 76ch;
 }
 
+/* fila de meta por enlace: fecha de compartición + tags */
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mks-space-2) var(--mks-space-3);
+  margin-top: 4px;
+}
+
+.linkDate {
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-wide);
+  color: var(--mks-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .tags {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mks-space-2);
-  margin-top: 2px;
 }
 
 /* cada tag pinta su color propio (var --tag-color, inyectada inline) */

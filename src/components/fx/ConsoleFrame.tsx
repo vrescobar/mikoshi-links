@@ -71,8 +71,19 @@ export function ConsoleFrame({
   // una línea y luego a un punto que se apaga.
   const [powered, setPowered] = useState(true);
   const prev = useRef(powered);
-  const [phase, setPhase] = useState<PowerPhase>("on");
+  // Arranca encendiéndose: la animación de turn-on del CRT corre en CADA carga
+  // de la web (no sólo con el boot o el botón). Bajo reduced-motion, ya "on".
+  const [phase, setPhase] = useState<PowerPhase>(reduced ? "on" : "powering-on");
 
+  // Al montar: si arrancamos en "powering-on", asienta a "on" al acabar.
+  useEffect(() => {
+    if (reduced) return;
+    const t = setTimeout(() => setPhase((ph) => (ph === "powering-on" ? "on" : ph)), 480);
+    return () => clearTimeout(t);
+    // Sólo al montar (turn-on inicial). Los toggles los gestiona el efecto de abajo.
+  }, []);
+
+  // Transición al alternar el botón de encendido (ignora el montaje vía prev).
   useEffect(() => {
     if (prev.current === powered) return;
     prev.current = powered;
