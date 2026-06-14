@@ -12,6 +12,32 @@
   min-width: 0;
 }
 
+/* Scanlines CRT a pantalla completa: cubren TODA la web (el tubo, la banda
+   letterbox y los overlays), no sólo la columna de artículos. Decorativo y no
+   interactivo. La curvatura/viñeta y la banda de refresco siguen en el tubo. */
+.crtLines {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.22) 0,
+      rgba(0, 0, 0, 0.22) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0,
+      rgba(255, 255, 255, 0.03) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  mix-blend-mode: multiply;
+}
+
 @media (max-width: 560px) {
   .page {
     padding: var(--mks-space-3);

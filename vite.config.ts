@@ -11,8 +11,15 @@ import preact from "@preact/preset-vite";
 export default defineConfig({
   plugins: [preact()],
   server: {
+    // host:true para poder abrirlo desde otra máquina (p. ej. jetson:5173).
+    host: true,
+    // Dev sólo (en prod NO hay Vite): permite cualquier hostname del LAN
+    // (jetson, *.local, tailscale…) — Vite 6 bloquea hosts desconocidos.
+    allowedHosts: true,
     proxy: {
       "/api": process.env.VITE_API_PROXY ?? "http://localhost:7100",
+      // El feed RSS lo sirve el backend; proxyalo también en dev.
+      "/feed.xml": process.env.VITE_API_PROXY ?? "http://localhost:7100",
     },
   },
 });

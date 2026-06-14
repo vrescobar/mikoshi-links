@@ -1,12 +1,13 @@
-// NetFeed — la portada: el ARCHIVO COMPLETO de despachos paginado de 10 en 10
-// (ya no día a día), con la paleta COMPLETA de tags. La búsqueda difusa GLOBAL
-// (toda la BD) vive en el PANEL de búsqueda (overlay terminal), que se abre al
-// hacer clic en la barra de búsqueda o con Ctrl/Cmd+K. Cada fila muestra la
-// fecha en que se compartió el enlace. Adaptado del surface NetFeed de
-// ~/projects/mikoshi-design (React → Preact), SIN columnas de puntos (PTS),
-// comentarios (⌗) ni hilos. Lenguaje visual: CRT, neón, glitch por fila, etc.
+// NetFeed — la portada: el ARCHIVO COMPLETO de despachos paginado de 10 en 10,
+// con la paleta COMPLETA de tags. La barra de búsqueda filtra el feed in situ
+// (fuzzy GLOBAL sobre toda la BD) y, además, Ctrl/Cmd+K abre el PANEL de
+// búsqueda (overlay terminal) para saltar a un enlace. El estado (búsqueda, tag,
+// página) vive en la URL (deep-linking); cada enlace tiene permalink, favicon y
+// fecha relativa. Navegación con teclado: ◂▸ páginas, j/k cursor, ⏎ abre.
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, type LinkItem, type Tag } from "../../lib/api";
+import { readUrlState, writeUrlState, linkPermalink } from "../../lib/urlState";
+import { relTime } from "../../lib/relTime";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { useKeyboardShortcut } from "../../lib/useKeyboardShortcut";
 import { ConsoleFrame } from "../../components/fx/ConsoleFrame";
@@ -14,15 +15,13 @@ import { ConsoleStatusBar } from "../../components/fx/ConsoleStatusBar";
 import { CommandPalette } from "../../components/fx/CommandPalette";
 import { NeonSign, type NeonFlicker } from "../../components/fx/NeonSign";
 import { GlitchText, type GlitchTrigger } from "../../components/fx/GlitchText";
+import { Favicon } from "../../components/Favicon";
 import styles from "./NetFeed.module.css";
 
 const BRAND = "Netfeed Salmorejo";
 /** Tamaño de página: el feed muestra 10 enlaces por página (paginado 10 en 10). */
 const PAGE_SIZE = 10;
 
-/** Corrupción por-fila: unos pocos enlaces con glitch RGB, otros con un barrido
- *  de "interferencia". Aleatorio en cada carga, pero todo es animación que
- *  colapsa bajo prefers-reduced-motion. */
 interface RowFx {
   glitch: Set<string>;
   interfere: Set<string>;
@@ -42,7 +41,6 @@ function rollRowFx(links: LinkItem[]): RowFx {
       interfere.add(l.id);
     }
   }
-  // Garantiza al menos un enlace corrupto para dar sabor.
   if (glitch.size === 0 && links.length > 0) {
     const pick = links[Math.floor(Math.random() * links.length)]!;
     glitch.add(pick.id);
@@ -63,17 +61,19 @@ function rollNeon(text: string): { flicker: NeonFlicker; broken: number[] } {
 
 export function NetFeed() {
   const reduced = useReducedMotion();
-  // Corpus completo (todos los días) + paleta completa de tags, cargados una vez.
+  const initial = useRef(readUrlState()).current;
+
   const [allLinks, setAllLinks] = useState<LinkItem[]>([]);
   const [allTags, setAllTags] = useState<Tag[]>([]);
-  const [activeTag, setActiveTag] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
+  const [activeTag, setActiveTag] = useState<string | null>(initial.tag);
+  const [page, setPage] = useState(initial.page);
+  const [cursor, setCursor] = useState(-1);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
-  // Abre el PANEL de búsqueda (overlay terminal): con Ctrl/Cmd+K o al hacer clic
-  // en la barra de búsqueda. skipWhenTyping:false para que funcione siempre.
   const openPalette = useCallback((e?: KeyboardEvent) => {
     e?.preventDefault();
     setPaletteOpen(true);
@@ -99,19 +99,26 @@ export function NetFeed() {
 
   const neon = useMemo(() => rollNeon(BRAND), []);
 
-  // El feed navega TODO el archivo (filtrado sólo por tag); la búsqueda fuzzy
-  // global vive en el panel (CommandPalette).
+  // Recuento de enlaces por tag (sobre todo el corpus) para los chips.
+  const tagCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of allLinks) for (const t of l.tags) m.set(t.label, (m.get(t.label) ?? 0) + 1);
+    return m;
+  }, [allLinks]);
+
+  // El feed navega TODO el archivo (orden cronológico inverso), filtrado sólo
+  // por tag. La BÚSQUEDA vive en el panel (overlay): la abre Ctrl+K o la barra.
   const filtered = useMemo(
     () => (activeTag ? allLinks.filter((l) => l.tags.some((t) => t.label === activeTag)) : allLinks),
     [allLinks, activeTag],
   );
 
-  // Al cambiar el tag, vuelve a la primera página.
+  // Al cambiar el tag, vuelve a la primera página y resetea el cursor.
   useEffect(() => {
     setPage(0);
+    setCursor(-1);
   }, [activeTag]);
 
-  // Paginado de 10 en 10. `safePage` se mantiene en rango aunque el filtro encoja.
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
   const pageStart = safePage * PAGE_SIZE;
@@ -120,19 +127,58 @@ export function NetFeed() {
     [filtered, pageStart],
   );
   const rowFx = useMemo(() => rollRowFx(visible), [visible]);
+  const safeCursor = cursor < 0 ? -1 : Math.min(cursor, visible.length - 1);
+
+  // Sincroniza el estado con la URL (deep-linking), sin ensuciar el historial.
+  useEffect(() => {
+    writeUrlState({ q: "", tag: activeTag, page: safePage });
+  }, [activeTag, safePage]);
+
+  // Permalink de entrada (?link=…): salta a la página del enlace y lo resalta.
+  const linkApplied = useRef(false);
+  useEffect(() => {
+    if (linkApplied.current || allLinks.length === 0) return;
+    linkApplied.current = true;
+    if (!initial.link) return;
+    const idx = allLinks.findIndex((l) => l.id === initial.link);
+    if (idx < 0) return;
+    setActiveTag(null);
+    setPage(Math.floor(idx / PAGE_SIZE));
+    setHighlightId(initial.link);
+  }, [allLinks, initial.link]);
+
+  // Resalta + hace scroll al enlace del permalink; el resalte se desvanece.
+  useEffect(() => {
+    if (!highlightId) return;
+    const el = document.getElementById(`l-${highlightId}`);
+    el?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+    const t = setTimeout(() => setHighlightId(null), 2800);
+    return () => clearTimeout(t);
+  }, [highlightId, safePage, reduced]);
 
   const canPrev = safePage > 0;
   const canNext = safePage < pageCount - 1;
   const goPage = (next: number) => {
     setPage(Math.min(Math.max(next, 0), pageCount - 1));
+    setCursor(-1);
   };
 
   const toggleTag = (label: string) => setActiveTag((cur) => (cur === label ? null : label));
 
-  // Atajos globales (ignorados al escribir): ◂/▸ páginas, "/" abre búsqueda,
-  // Esc limpia el filtro de tag.
-  const live = useRef({ page: safePage, canPrev, canNext });
-  live.current = { page: safePage, canPrev, canNext };
+  const copyPermalink = (id: string) => {
+    try {
+      void navigator.clipboard?.writeText(linkPermalink(id));
+    } catch {
+      /* clipboard no disponible: la URL igual queda en el botón (title) */
+    }
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1400);
+  };
+
+  // Atajos globales (ignorados al escribir): ◂/▸ y h/l páginas, j/k cursor,
+  // ⏎ abre el enlace enfocado, "/" enfoca la búsqueda, Esc limpia.
+  const live = useRef({ canPrev, canNext, visible, cursor: safeCursor });
+  live.current = { canPrev, canNext, visible, cursor: safeCursor };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
@@ -147,6 +193,7 @@ export function NetFeed() {
           if (s.canPrev) {
             e.preventDefault();
             setPage((p) => Math.max(p - 1, 0));
+            setCursor(-1);
           }
           break;
         case "ArrowRight":
@@ -154,8 +201,25 @@ export function NetFeed() {
           if (s.canNext) {
             e.preventDefault();
             setPage((p) => p + 1);
+            setCursor(-1);
           }
           break;
+        case "j":
+          e.preventDefault();
+          setCursor((c) => Math.min((c < 0 ? -1 : c) + 1, s.visible.length - 1));
+          break;
+        case "k":
+          e.preventDefault();
+          setCursor((c) => Math.max((c < 0 ? 0 : c) - 1, 0));
+          break;
+        case "Enter": {
+          const target = s.visible[s.cursor];
+          if (s.cursor >= 0 && target) {
+            e.preventDefault();
+            window.open(target.url, "_blank", "noopener,noreferrer");
+          }
+          break;
+        }
         case "/":
           e.preventDefault();
           setPaletteOpen(true);
@@ -167,8 +231,14 @@ export function NetFeed() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // Vinculado una vez: los handlers leen estado fresco vía live.current.
   }, []);
+
+  // Mantén el cursor enfocado a la vista al navegar con j/k.
+  useEffect(() => {
+    if (safeCursor < 0) return;
+    const row = visible[safeCursor];
+    if (row) document.getElementById(`l-${row.id}`)?.scrollIntoView({ block: "nearest" });
+  }, [safeCursor, visible]);
 
   const empty = !loading && allLinks.length === 0;
   const statusMeta = `pág ${safePage + 1}/${pageCount} · ${filtered.length} SEÑALES${
@@ -196,20 +266,20 @@ export function NetFeed() {
         command={{
           label: "⌘K BUSCAR",
           onTrigger: () => setPaletteOpen(true),
-          ariaLabel: "Abrir búsqueda (Ctrl+K)",
+          ariaLabel: "Abrir panel de búsqueda (Ctrl+K)",
         }}
         footer={
           <ConsoleStatusBar
             pill={{ label: "NETFEED" }}
             prompt="$"
             meta={statusMeta}
-            hints="⌘K busca · ◂ ▸ páginas · esc limpia"
+            hints="/ busca · j/k ⏎ · ◂ ▸ páginas · esc limpia"
             scope={{ wave: "composite", tone: "accent" }}
           />
         }
       >
         <div class={styles.feedBody}>
-          {/* ───────── page nav + search launcher ───────── */}
+          {/* ───────── page nav + search ───────── */}
           <div class={styles.controls}>
             <div class={styles.dayNav}>
               <button
@@ -238,9 +308,8 @@ export function NetFeed() {
               </button>
             </div>
 
-            {/* La barra de búsqueda es un disparador: al hacer clic / enfocar
-                abre el PANEL de búsqueda (overlay terminal). */}
-            <div class={styles.searchWrap}>
+            {/* La barra de búsqueda dispara el MISMO panel que Ctrl+K. */}
+            <div class={styles.searchWrap} onClick={() => setPaletteOpen(true)}>
               <span class={styles.searchPrompt} aria-hidden="true">
                 ⌕
               </span>
@@ -248,18 +317,21 @@ export function NetFeed() {
                 class={styles.search}
                 type="search"
                 readOnly
-                placeholder="buscar en todo el archivo…  (⌘K)"
+                placeholder="buscar en todo el archivo…  ( / )"
                 onFocus={() => setPaletteOpen(true)}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   setPaletteOpen(true);
                 }}
-                aria-label="Abrir búsqueda (Ctrl+K)"
+                aria-label="Abrir panel de búsqueda (Ctrl+K)"
               />
+              <span class={styles.searchKbd} aria-hidden="true">
+                ⌘K
+              </span>
             </div>
           </div>
 
-          {/* ───────── tag filter chips (TODA la paleta) ───────── */}
+          {/* ───────── tag filter chips (TODA la paleta, con recuento) ───────── */}
           {allTags.length > 0 && (
             <div class={styles.tagGroup} role="group" aria-label="Filtrar por tag">
               <button
@@ -267,7 +339,7 @@ export function NetFeed() {
                 class={`${styles.tagChip} ${activeTag === null ? styles.tagOn : ""}`}
                 onClick={() => setActiveTag(null)}
               >
-                ✦ TODO
+                ✦ TODO · {allLinks.length}
               </button>
               {allTags.map((t) => (
                 <button
@@ -280,6 +352,7 @@ export function NetFeed() {
                 >
                   {t.glyph ? `${t.glyph} ` : ""}
                   {t.label}
+                  <span class={styles.tagCount}> · {tagCounts.get(t.label) ?? 0}</span>
                 </button>
               ))}
             </div>
@@ -307,12 +380,21 @@ export function NetFeed() {
                   {visible.map((link, i) => (
                     <li
                       key={link.id}
-                      class={`${styles.row} ${rowFx.interfere.has(link.id) ? styles.interference : ""}`}
+                      id={`l-${link.id}`}
+                      class={[
+                        styles.row,
+                        rowFx.interfere.has(link.id) ? styles.interference : "",
+                        i === safeCursor ? styles.rowCursor : "",
+                        link.id === highlightId ? styles.rowHighlight : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
                       style={{ ["--mks-i" as string]: i }}
                     >
                       <span class={styles.rank}>{String(pageStart + i + 1).padStart(2, "0")}</span>
                       <div class={styles.main}>
                         <a class={styles.title} href={link.url} target="_blank" rel="noreferrer">
+                          <Favicon domain={link.domain} class={styles.favicon} />
                           {!reduced && rowFx.glitch.has(link.id) ? (
                             <GlitchText text={link.title} trigger={rowFx.triggers[link.id] ?? "interval"} />
                           ) : (
@@ -322,9 +404,18 @@ export function NetFeed() {
                         </a>
                         {link.summary && <p class={styles.summary}>{link.summary}</p>}
                         <div class={styles.metaRow}>
-                          <time class={styles.linkDate} dateTime={link.day}>
-                            ▤ {link.day}
+                          <time class={styles.linkDate} dateTime={link.day} title={link.day}>
+                            ▤ {relTime(link.day)}
                           </time>
+                          <button
+                            type="button"
+                            class={styles.permalink}
+                            onClick={() => copyPermalink(link.id)}
+                            title="Copiar enlace permanente"
+                            aria-label="Copiar enlace permanente"
+                          >
+                            {copiedId === link.id ? "✓ copiado" : "# enlace"}
+                          </button>
                           {link.tags.length > 0 && (
                             <div class={styles.tags}>
                               {link.tags.map((t) => (

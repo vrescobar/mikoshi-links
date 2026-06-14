@@ -9,6 +9,11 @@
    tubo apagado. La imagen vive en .tube, que colapsa con la animación de power. */
 .shell {
   position: relative;
+  /* Llena el contenedor flex (.page) SIEMPRE — no vía :only-child, que se rompe
+     cuando el overlay de búsqueda monta como segundo hijo y descentraba el marco. */
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -145,28 +150,15 @@
  *   .scan::before  la banda de refresco vertical rodante
  *   .scan::after   glare de cristal curvado + franja de convergencia de borde
  */
+/* Las SCANLINES viven ahora en una capa global (toda la web, ver App). Aquí se
+   conserva la viñeta de tubo (curvatura) + el parpadeo de fósforo. */
 .scan {
   position: absolute;
   inset: 0;
   z-index: 6;
   pointer-events: none;
   border-radius: inherit;
-  background:
-    repeating-linear-gradient(
-      0deg,
-      rgba(0, 0, 0, 0.22) 0,
-      rgba(0, 0, 0, 0.22) 1px,
-      transparent 1px,
-      transparent 3px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.03) 0,
-      rgba(255, 255, 255, 0.03) 1px,
-      transparent 1px,
-      transparent 3px
-    ),
-    radial-gradient(120% 120% at 50% 50%, transparent 54%, rgba(0, 0, 0, 0.5) 100%);
+  background: radial-gradient(120% 120% at 50% 50%, transparent 54%, rgba(0, 0, 0, 0.5) 100%);
   mix-blend-mode: multiply;
   animation: con-flicker 6s linear infinite;
 }
@@ -306,20 +298,36 @@
 }
 
 /* ─────────────────────────────────────────────────────────────── body */
+/* El SCROLL del contenido vive aquí (en la "pantalla" del tubo, a ancho
+   completo), no en la columna centrada de artículos: así la barra de scroll
+   queda pegada al borde derecho del contenedor que emula la terminal. */
 .body {
   position: relative;
   z-index: 1;
   min-height: 0;
   min-width: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* Barra de scroll fina y ambarina, en sintonía con el tubo. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--mks-accent-line) transparent;
 }
 
-/* La app embebida debe poder llenar el slot. */
-.body > :only-child {
-  flex: 1;
-  min-height: 0;
+.body::-webkit-scrollbar {
+  width: 10px;
+}
+.body::-webkit-scrollbar-track {
+  background: transparent;
+}
+.body::-webkit-scrollbar-thumb {
+  background: var(--mks-accent-line);
+  border-radius: var(--mks-radius-sm);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.body::-webkit-scrollbar-thumb:hover {
+  background: var(--mks-accent);
+  background-clip: padding-box;
 }
 
 /* ───────────────────────────────────────────────────────────── footer */

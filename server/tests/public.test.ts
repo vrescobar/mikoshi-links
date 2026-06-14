@@ -94,6 +94,37 @@ describe("GET /api/links/all", () => {
   });
 });
 
+describe("GET /feed.xml", () => {
+  it("devuelve RSS 2.0 con los enlaces como items", async () => {
+    const { app, auth } = adminApp();
+    await seed(app, auth);
+    const res = await app.request("/feed.xml", { headers: { host: "links.example.com" } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/rss+xml");
+    const xml = await res.text();
+    expect(xml).toContain('<rss version="2.0"');
+    expect(xml).toContain("<title>Netfeed Salmorejo</title>");
+    expect(xml).toContain("<item>");
+    expect(xml).toContain("primero");
+    expect(xml).toContain("<category>Rust</category>");
+    // El origen público sale de la cabecera Host.
+    expect(xml).toContain("https://links.example.com/feed.xml");
+  });
+
+  it("escapa XML en títulos con & < >", async () => {
+    const { app, auth } = adminApp();
+    await app.request("/api/admin/links", {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ title: "Rust & <C++>", url: "https://x.test/1", day: "2026-06-10" }),
+    });
+    const res = await app.request("/feed.xml");
+    const xml = await res.text();
+    expect(xml).toContain("Rust &amp; &lt;C++&gt;");
+    expect(xml).not.toContain("Rust & <C++>");
+  });
+});
+
 describe("GET /api/stats", () => {
   it("devuelve total de links y días distintos", async () => {
     const { app, auth } = adminApp();

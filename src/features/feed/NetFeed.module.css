@@ -6,18 +6,16 @@
    Adaptado de ~/projects/mikoshi-design/src/surfaces/feed/NetFeed.module.css.
    ════════════════════════════════════════════════════════════════════ */
 
-/* El cuerpo del feed es el área scrollable INTERNA del tubo: la cabecera y el
-   footer del ConsoleFrame quedan fijos, scrollea sólo esto. */
+/* Columna de contenido centrada (máx. 920px). El SCROLL lo hace el contenedor
+   padre (.body del ConsoleFrame), a ancho completo, para que la barra de scroll
+   quede en el borde de la terminal y no junto a la columna de artículos. */
 .feedBody {
   --cols: 2.8rem minmax(0, 1fr);
   position: relative;
   isolation: isolate;
   width: 100%;
   max-width: 920px;
-  height: 100%;
-  min-height: 0;
   margin: 0 auto;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--mks-space-5);
@@ -108,8 +106,13 @@
   border: 1px solid var(--mks-border-strong);
   border-radius: var(--mks-radius-md);
   padding: 0 var(--mks-space-3);
+  cursor: pointer;
   transition: border-color var(--mks-dur-fast) var(--mks-ease),
     box-shadow var(--mks-dur-fast) var(--mks-ease);
+}
+
+.searchWrap:hover {
+  border-color: var(--mks-accent-line);
 }
 
 .searchWrap:focus-within {
@@ -381,6 +384,83 @@
   box-shadow: 0 0 8px color-mix(in srgb, var(--tag-color, var(--mks-accent)) 50%, transparent);
 }
 
+/* favicon del dominio al inicio del título */
+.favicon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  vertical-align: -3px;
+  margin-right: 6px;
+  opacity: 0.9;
+}
+
+/* recuento por tag en los chips */
+.tagCount {
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+}
+
+/* chip ⌘K dentro de la barra de búsqueda (abre el panel) */
+.searchKbd {
+  flex-shrink: 0;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-wide);
+  color: var(--mks-text-muted);
+  background: var(--mks-frame-bg-chip-idle);
+  border: 1px solid var(--mks-border-strong);
+  border-radius: var(--mks-radius-sm);
+  padding: 2px 6px;
+  cursor: pointer;
+  transition: color var(--mks-dur-fast) var(--mks-ease),
+    border-color var(--mks-dur-fast) var(--mks-ease);
+}
+.searchKbd:hover {
+  color: var(--mks-accent);
+  border-color: var(--mks-accent-line);
+}
+
+/* permalink por enlace (copia la URL ?link=…) */
+.permalink {
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-wide);
+  color: var(--mks-text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--mks-radius-sm);
+  padding: 1px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--mks-dur-fast) var(--mks-ease),
+    border-color var(--mks-dur-fast) var(--mks-ease);
+}
+.permalink:hover {
+  color: var(--mks-accent);
+  border-color: var(--mks-accent-line);
+}
+
+/* cursor de teclado j/k: barra de acento a la izquierda + tinte */
+.rowCursor {
+  background: color-mix(in srgb, var(--mks-accent) 9%, transparent);
+  box-shadow: inset 3px 0 0 var(--mks-accent);
+}
+
+/* destello al aterrizar en un permalink (?link=…) */
+.rowHighlight {
+  animation: row-flash 2.8s var(--mks-ease) both;
+}
+@keyframes row-flash {
+  0%,
+  16% {
+    background: color-mix(in srgb, var(--mks-accent) 26%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
 /* "interferencia de señal" aleatoria — un barrido brillante + micro-jitter.
    Sólo animación; colapsa bajo reduced motion. */
 .interference::before {
@@ -461,5 +541,8 @@
   .interference .title {
     animation: none;
     transform: none;
+  }
+  .rowHighlight {
+    animation: none;
   }
 }

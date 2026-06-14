@@ -15,6 +15,7 @@ import type { Hono } from "hono";
 import type { Db } from "../../../db";
 import { listDays, getFeed, listAllLinks, countStats } from "../../persistence/linksRepo";
 import { listTags } from "../../persistence/tagsRepo";
+import { buildRssXml, FEED_LIMIT } from "../feed";
 
 export function registerPublicRoutes(app: Hono, db: Db): void {
   app.get("/api/days", (c) => c.json({ days: listDays(db) }));
@@ -31,4 +32,15 @@ export function registerPublicRoutes(app: Hono, db: Db): void {
   app.get("/api/tags", (c) => c.json({ tags: listTags(db) }));
 
   app.get("/api/stats", (c) => c.json(countStats(db)));
+
+  // Feed RSS 2.0 (los FEED_LIMIT enlaces más recientes). El origen público se
+  // deduce de las cabeceras del proxy.
+  app.get("/feed.xml", (c) => {
+    const host = c.req.header("x-forwarded-host") ?? c.req.header("host") ?? "links.example.com";
+    const proto = c.req.header("x-forwarded-proto") ?? "https";
+    const base = `${proto}://${host}`;
+    const links = listAllLinks(db).slice(0, FEED_LIMIT);
+    const xml = buildRssXml(links, base, new Date().toUTCString());
+    return c.body(xml, 200, { "content-type": "application/rss+xml; charset=utf-8" });
+  });
 }

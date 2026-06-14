@@ -13,6 +13,8 @@ export function App() {
       <div class={styles.page}>
         <NetFeed />
       </div>
+      {/* Scanlines CRT a pantalla COMPLETA (toda la web, no sólo el tubo). */}
+      <div class={styles.crtLines} aria-hidden="true" />
       <NoiseOverlay />
       <BootGate />
     </>

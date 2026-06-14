@@ -81,12 +81,14 @@ export function countStats(db: Db): { links: number; days: number } {
   return { links, days };
 }
 
-/** Todas las noticias (todos los días) con sus tags, orden de portada. Sirve a
- *  la búsqueda fuzzy GLOBAL del cliente (palette Ctrl+K), no sólo el día visible. */
+/** Todas las noticias (todos los días) con sus tags, SIEMPRE en orden
+ *  cronológico inverso (lo más nuevo primero). Es el orden canónico del feed,
+ *  del feed RSS y del corpus de búsqueda. Se ignora `sort_rank` a propósito:
+ *  manda la cronología. */
 export function listAllLinks(db: Db): LinkWithTags[] {
   const rows = db
     .query<LinkRow, []>(
-      "SELECT * FROM links ORDER BY day DESC, sort_rank ASC, created_at ASC",
+      "SELECT * FROM links ORDER BY day DESC, created_at DESC",
     )
     .all();
   return attachTags(db, rows);
