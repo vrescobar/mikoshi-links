@@ -1,0 +1,206 @@
+// Repositorio de links (noticias). Resuelve los tags de cada link SIN N+1: una
+// sola query con `IN (...)` sobre el conjunto de ids del día y agrupación en JS.
+import type { Db } from "../../db";
+import type { Link, LinkWithTags, Tag } from "../domain/entities";
+import { domainFromUrl } from "../domain/derive";
+import { upsertTagByLabel, type TagInput } from "./tagsRepo";
+
+interface LinkRow {
+  id: string;
+  title: string;
+  url: string;
+  domain: string;
+  day: string;
+  summary: string | null;
+  sort_rank: number;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapLink(r: LinkRow): Link {
+  return {
+    id: r.id,
+    title: r.title,
+    url: r.url,
+    domain: r.domain,
+    day: r.day,
+    summary: r.summary,
+    sortRank: r.sort_rank,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+/** Resuelve los tags de un conjunto de links en UNA query (sin N+1). */
+function attachTags(db: Db, rows: LinkRow[]): LinkWithTags[] {
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const placeholders = ids.map(() => "?").join(", ");
+  const tagRows = db
+    .query<
+      {
+        link_id: string;
+        id: string;
+        label: string;
+        color: string;
+        glyph: string | null;
+        created_at: string;
+      },
+      string[]
+    >(
+      `SELECT lt.link_id, t.id, t.label, t.color, t.glyph, t.created_at
+         FROM link_tags lt
+         JOIN tags t ON t.id = lt.tag_id
+        WHERE lt.link_id IN (${placeholders})
+        ORDER BY t.label COLLATE NOCASE ASC`,
+    )
+    .all(...ids);
+
+  const byLink = new Map<string, Tag[]>();
+  for (const tr of tagRows) {
+    const tag: Tag = {
+      id: tr.id,
+      label: tr.label,
+      color: tr.color,
+      glyph: tr.glyph,
+      createdAt: tr.created_at,
+    };
+    const list = byLink.get(tr.link_id);
+    if (list) list.push(tag);
+    else byLink.set(tr.link_id, [tag]);
+  }
+  return rows.map((r) => ({ ...mapLink(r), tags: byLink.get(r.id) ?? [] }));
+}
+
+/** Días distintos con noticias, descendente (eje de la paginación). */
+export function listDays(db: Db): string[] {
+  return db
+    .query<{ day: string }, []>("SELECT DISTINCT day FROM links ORDER BY day DESC")
+    .all()
+    .map((r) => r.day);
+}
+
+function latestDay(db: Db): string | null {
+  const r = db.query<{ day: string }, []>("SELECT day FROM links ORDER BY day DESC LIMIT 1").get();
+  return r?.day ?? null;
+}
+
+/** Noticias de un día con sus tags resueltos, en orden de portada. */
+export function listLinksByDay(db: Db, day: string): LinkWithTags[] {
+  const rows = db
+    .query<LinkRow, [string]>(
+      "SELECT * FROM links WHERE day = ? ORDER BY sort_rank ASC, created_at ASC",
+    )
+    .all(day);
+  return attachTags(db, rows);
+}
+
+/** Feed de un día (el más reciente si se omite). `day: null` ⇒ sin contenido. */
+export function getFeed(db: Db, day?: string | null): { day: string | null; links: LinkWithTags[] } {
+  const target = day ?? latestDay(db);
+  if (!target) return { day: null, links: [] };
+  return { day: target, links: listLinksByDay(db, target) };
+}
+
+/** Un link por id con sus tags, o null si no existe. */
+export function getLink(db: Db, id: string): LinkWithTags | null {
+  const r = db.query<LinkRow, [string]>("SELECT * FROM links WHERE id = ?").get(id);
+  return r ? (attachTags(db, [r])[0] ?? null) : null;
+}
+
+/** Asocia (idempotente) una lista de tags a un link, upserteando por label. */
+function setLinkTags(db: Db, linkId: string, tags: TagInput[]): void {
+  for (const t of tags) {
+    const tag = upsertTagByLabel(db, t);
+    db.query("INSERT OR IGNORE INTO link_tags (link_id, tag_id) VALUES (?, ?)").run(linkId, tag.id);
+  }
+}
+
+export interface CreateLinkInput {
+  title: string;
+  url: string;
+  /** 'YYYY-MM-DD'. Por defecto, hoy (UTC). */
+  day?: string;
+  summary?: string | null;
+  sortRank?: number;
+  tags?: TagInput[];
+}
+
+/** Hoy en UTC como 'YYYY-MM-DD'. */
+function todayUtc(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Crea una noticia (deriva `domain` de la url, `day` por defecto hoy UTC). */
+export function createLink(db: Db, input: CreateLinkInput): LinkWithTags {
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const day = input.day ?? todayUtc();
+  const domain = domainFromUrl(input.url);
+  const tx = db.transaction(() => {
+    db.query(
+      `INSERT INTO links (id, title, url, domain, day, summary, sort_rank, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, input.title, input.url, domain, day, input.summary ?? null, input.sortRank ?? 0, now, now);
+    setLinkTags(db, id, input.tags ?? []);
+  });
+  tx();
+  // getLink no puede ser null: lo acabamos de insertar en la misma BD.
+  return getLink(db, id) as LinkWithTags;
+}
+
+export interface UpdateLinkInput {
+  title?: string;
+  url?: string;
+  day?: string;
+  summary?: string | null;
+  sortRank?: number;
+  /** Si se pasa, reemplaza el conjunto completo de tags del link. */
+  tags?: TagInput[];
+}
+
+/** Edición parcial. Devuelve el link actualizado, o null si no existe. */
+export function updateLink(db: Db, id: string, patch: UpdateLinkInput): LinkWithTags | null {
+  const exists = db.query<{ id: string }, [string]>("SELECT id FROM links WHERE id = ?").get(id);
+  if (!exists) return null;
+
+  const tx = db.transaction(() => {
+    const sets: string[] = [];
+    const vals: (string | number | null)[] = [];
+    if (patch.title !== undefined) {
+      sets.push("title = ?");
+      vals.push(patch.title);
+    }
+    if (patch.url !== undefined) {
+      sets.push("url = ?", "domain = ?");
+      vals.push(patch.url, domainFromUrl(patch.url));
+    }
+    if (patch.day !== undefined) {
+      sets.push("day = ?");
+      vals.push(patch.day);
+    }
+    if (patch.summary !== undefined) {
+      sets.push("summary = ?");
+      vals.push(patch.summary);
+    }
+    if (patch.sortRank !== undefined) {
+      sets.push("sort_rank = ?");
+      vals.push(patch.sortRank);
+    }
+    sets.push("updated_at = ?");
+    vals.push(new Date().toISOString());
+    db.query(`UPDATE links SET ${sets.join(", ")} WHERE id = ?`).run(...vals, id);
+
+    if (patch.tags !== undefined) {
+      db.query("DELETE FROM link_tags WHERE link_id = ?").run(id);
+      setLinkTags(db, id, patch.tags);
+    }
+  });
+  tx();
+  return getLink(db, id);
+}
+
+/** Borra una noticia (cascade en link_tags). Devuelve si existía. */
+export function deleteLink(db: Db, id: string): boolean {
+  return db.query("DELETE FROM links WHERE id = ?").run(id).changes > 0;
+}
