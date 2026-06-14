@@ -10,6 +10,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "seed": "bun scripts/seed.ts",
     "start": "bun server/index.ts",
     "test": "bun test ./server ./mikoshi"
   },

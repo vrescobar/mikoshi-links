@@ -62,9 +62,9 @@ Leyenda: 🟢 listo · 🟡 stub/parcial · ⚪ pendiente.
 - [x] Tests in-process de `lib.ts` (mock fetch).
 - [x] `scripts/probe-links.ts` local (patrón `probe-mikoshi-tracker-circle.ts`).
 
-## Épica F — Datos / seed / migración futura ⚪
+## Épica F — Datos / seed / migración futura 🟡 (seed hecho)
 
-- [ ] Seed de desarrollo (algunas noticias + tags de ejemplo) tras un flag.
+- [x] Seed de desarrollo (algunas noticias + tags de ejemplo) tras un flag.
 - [ ] (futuro) FTS5 + `GET /api/search` cross-día si el corpus crece.
 
 ## Épica G — Despliegue ⚪
