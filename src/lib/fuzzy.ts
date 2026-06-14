@@ -1,5 +1,5 @@
 // Búsqueda difusa (fuzzy) en cliente, sobre el set del día (pequeño). Atajo `/`
-// para enfocar, estilo NetFeed. Fuse.js pondera título > dominio > tags.
+// para enfocar, estilo NetFeed. Fuse.js pondera título > dominio > tags > resumen.
 //
 // Si el corpus crece y la búsqueda debe ser cross-día, se añade FTS5
 // server-side y un endpoint /api/search (ver TASKS.md). De momento, cliente.
@@ -14,6 +14,10 @@ const FUSE_OPTIONS: ConstructorParameters<typeof Fuse<LinkItem>>[1] = {
     { name: "title", weight: 0.6 },
     { name: "domain", weight: 0.25 },
     { name: "tags.label", weight: 0.15 },
+    // Cuerpo de la noticia (el texto real del tweet/artículo vive aquí). Peso
+    // bajo: un match en el título debe seguir rankeando por encima de uno que
+    // sólo aparece en el resumen. Fuse ignora los `summary: null` sin romper.
+    { name: "summary", weight: 0.1 },
   ],
 };
 
