@@ -1,0 +1,19 @@
+/* Banda letterbox alrededor del chasis CRT: padding --mks-space-5 para que el
+   bisel de neón no quede pegado a los bordes del viewport. El ConsoleFrame es
+   fullscreen (alto = 100dvh menos esta banda). */
+.page {
+  min-height: 100dvh;
+  padding: var(--mks-space-5);
+  display: flex;
+}
+
+.page > :only-child {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 560px) {
+  .page {
+    padding: var(--mks-space-3);
+  }
+}
