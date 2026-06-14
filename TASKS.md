@@ -54,13 +54,13 @@ Leyenda: 🟢 listo · 🟡 stub/parcial · ⚪ pendiente.
       están como stubs — completarlos contra los originales de mikoshi-design.)
 - [ ] Responsive (≤560px) + accesibilidad (teclado end-to-end, prefers-reduced-motion).
 
-## Épica E — Skill `links` (write-path) ⚪
+## Épica E — Skill `links` (write-path) 🟢 (hecho)
 
-- [ ] `list_tags` — GET `/api/admin/tags`, normaliza salida para el LLM.
-- [ ] `list_recent_links` — contexto anti-duplicados.
-- [ ] `post_link` — POST `/api/admin/links`; reutiliza tags por label, crea con color si nuevo.
-- [ ] Tests in-process de `lib.ts` (mock fetch).
-- [ ] `scripts/probe-links.ts` local (patrón `probe-mikoshi-tracker-circle.ts`).
+- [x] `list_tags` — GET `/api/admin/tags`, normaliza salida para el LLM.
+- [x] `list_recent_links` — contexto anti-duplicados.
+- [x] `post_link` — POST `/api/admin/links`; reutiliza tags por label, crea con color si nuevo.
+- [x] Tests in-process de `lib.ts` (mock fetch).
+- [x] `scripts/probe-links.ts` local (patrón `probe-mikoshi-tracker-circle.ts`).
 
 ## Épica F — Datos / seed / migración futura ⚪
 

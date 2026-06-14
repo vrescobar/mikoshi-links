@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "start": "bun server/index.ts",
-    "test": "bun test ./server"
+    "test": "bun test ./server ./mikoshi"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.4.3",
