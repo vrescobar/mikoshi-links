@@ -9,6 +9,11 @@ import { db } from "./db";
 import { createApp } from "./src/http/app";
 
 const PORT = Number(process.env.PORT ?? 7100);
+// Interfaz de escucha. Por defecto 0.0.0.0 (compat dev). En despliegues tras un
+// reverse proxy conviene fijar HOST a la dirección que SÓLO ve el proxy (p.ej.
+// el gateway del bridge de Docker) para no exponer el puerto en claro en la IP
+// pública — el TLS lo termina el proxy.
+const HOST = process.env.HOST ?? "0.0.0.0";
 const isProd = process.env.NODE_ENV === "production";
 
 // Fail-fast en producción: sin admin key, mikoshi no podría escribir y la
@@ -38,5 +43,5 @@ const app = createApp({
   })(),
 });
 
-const server = Bun.serve({ port: PORT, fetch: app.fetch });
-console.log(`mikoshi-links escuchando en http://localhost:${server.port}`);
+const server = Bun.serve({ port: PORT, hostname: HOST, fetch: app.fetch });
+console.log(`mikoshi-links escuchando en http://${HOST}:${server.port}`);
