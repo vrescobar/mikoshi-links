@@ -45,10 +45,14 @@ export function registerAdminRoutes(app: Hono, db: Db, adminKey?: string): void 
     return c.json({ tag: createTag(db, body) }, 201);
   });
 
-  // Crea una noticia. Deriva domain de url, day por defecto hoy (UTC), upsert de tags.
+  // Crea una noticia. Deriva domain de url, day por defecto hoy (UTC), upsert de
+  // tags. De-dup idempotente por (url canónica, día): si ya existía, devuelve el
+  // enlace existente con 200 (no 201) y no crea un duplicado — el cron nocturno
+  // re-escanea 24h y puede re-postear la misma URL.
   app.post("/api/admin/links", validateJson(createLinkSchema), (c) => {
     const body = c.req.valid("json");
-    return c.json({ link: createLink(db, body) }, 201);
+    const { link, created } = createLink(db, body);
+    return c.json({ link }, created ? 201 : 200);
   });
 
   // Edición parcial de una noticia.

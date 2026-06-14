@@ -6,6 +6,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Database } from "bun:sqlite";
 import { migrate } from "./src/persistence/migrate";
+import { backfillUrlCanon } from "./src/persistence/linksRepo";
 
 // En contenedor el estado vive bajo DATA_DIR (=/data, volumen del quadlet).
 // DB_PATH explícito manda (tests, pruebas desechables, :memory:).
@@ -18,5 +19,8 @@ db.exec("PRAGMA journal_mode = WAL;");
 db.exec("PRAGMA foreign_keys = ON;");
 
 migrate(db);
+// Rellena url_canon del histórico (filas previas a la migración 002) con la
+// misma canonicalización que la escritura, para que el de-dup cubra el pasado.
+backfillUrlCanon(db);
 
 export type Db = typeof db;

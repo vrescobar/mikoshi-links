@@ -95,6 +95,67 @@ describe("POST /api/admin/links", () => {
   });
 });
 
+// De-dup por (url canónica, día): el cron nocturno re-escanea 24h y puede
+// re-postear; la API debe ser idempotente, no duplicar.
+describe("POST /api/admin/links — de-dup idempotente", () => {
+  function countLinks(db: ReturnType<typeof adminApp>["db"]): number {
+    return db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM links").get()!.n;
+  }
+
+  it("misma URL mismo día → 200 con el enlace existente, sin duplicar", async () => {
+    const { app, auth, db } = adminApp();
+    const first = await post(app, "/api/admin/links", auth, {
+      title: "Original",
+      url: "https://a.test/news",
+      day: "2026-02-01",
+    });
+    expect(first.status).toBe(201);
+    const { link: a } = (await first.json()) as { link: { id: string } };
+
+    const second = await post(app, "/api/admin/links", auth, {
+      title: "Re-posteo (debería ignorarse)",
+      url: "https://a.test/news",
+      day: "2026-02-01",
+    });
+    expect(second.status).toBe(200);
+    const { link: b } = (await second.json()) as { link: { id: string; title: string } };
+    expect(b.id).toBe(a.id); // mismo registro
+    expect(b.title).toBe("Original"); // no se piso el título
+    expect(countLinks(db)).toBe(1);
+  });
+
+  it("colapsa variantes equivalentes (www / utm / slash / fragmento)", async () => {
+    const { app, auth, db } = adminApp();
+    const urls = [
+      "https://www.a.test/x/",
+      "https://a.test/x",
+      "https://a.test/x?utm_source=tw",
+      "https://a.test/x#frag",
+    ];
+    for (const url of urls) {
+      await post(app, "/api/admin/links", auth, { title: "v", url, day: "2026-03-01" });
+    }
+    expect(countLinks(db)).toBe(1);
+  });
+
+  it("misma URL en días distintos → dos registros (scope por día)", async () => {
+    const { app, auth, db } = adminApp();
+    const a = await post(app, "/api/admin/links", auth, {
+      title: "d1",
+      url: "https://a.test/shared",
+      day: "2026-04-01",
+    });
+    const b = await post(app, "/api/admin/links", auth, {
+      title: "d2",
+      url: "https://a.test/shared",
+      day: "2026-04-02",
+    });
+    expect(a.status).toBe(201);
+    expect(b.status).toBe(201);
+    expect(countLinks(db)).toBe(2);
+  });
+});
+
 describe("PATCH/DELETE /api/admin/links/:id", () => {
   it("edita parcialmente y reemplaza tags", async () => {
     const { app, auth } = adminApp();

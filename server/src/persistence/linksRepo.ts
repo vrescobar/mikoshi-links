@@ -2,7 +2,7 @@
 // sola query con `IN (...)` sobre el conjunto de ids del día y agrupación en JS.
 import type { Db } from "../../db";
 import type { Link, LinkWithTags, Tag } from "../domain/entities";
-import { domainFromUrl } from "../domain/derive";
+import { domainFromUrl, canonicalUrl } from "../domain/derive";
 import { upsertTagByLabel, type TagInput } from "./tagsRepo";
 
 interface LinkRow {
@@ -153,22 +153,41 @@ function todayUtc(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** Crea una noticia (deriva `domain` de la url, `day` por defecto hoy UTC). */
-export function createLink(db: Db, input: CreateLinkInput): LinkWithTags {
+/** Busca una noticia por (url canónica, día), o null. Eje del de-dup. */
+function findByCanonDay(db: Db, urlCanon: string, day: string): LinkWithTags | null {
+  const r = db
+    .query<LinkRow, [string, string]>("SELECT * FROM links WHERE url_canon = ? AND day = ?")
+    .get(urlCanon, day);
+  return r ? (attachTags(db, [r])[0] ?? null) : null;
+}
+
+/**
+ * Crea una noticia (deriva `domain` y `url_canon` de la url, `day` por defecto
+ * hoy UTC). IDEMPOTENTE por (url canónica, día): si ya existe un enlace con la
+ * misma URL canónica ese día, NO inserta y devuelve el existente con
+ * `created: false`. Así el cron nocturno (que re-escanea 24h) es seguro de
+ * re-ejecutar y un re-share no genera duplicados.
+ */
+export function createLink(db: Db, input: CreateLinkInput): { link: LinkWithTags; created: boolean } {
+  const day = input.day ?? todayUtc();
+  const urlCanon = canonicalUrl(input.url);
+
+  const existing = findByCanonDay(db, urlCanon, day);
+  if (existing) return { link: existing, created: false };
+
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  const day = input.day ?? todayUtc();
   const domain = domainFromUrl(input.url);
   const tx = db.transaction(() => {
     db.query(
-      `INSERT INTO links (id, title, url, domain, day, summary, sort_rank, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, input.title, input.url, domain, day, input.summary ?? null, input.sortRank ?? 0, now, now);
+      `INSERT INTO links (id, title, url, url_canon, domain, day, summary, sort_rank, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, input.title, input.url, urlCanon, domain, day, input.summary ?? null, input.sortRank ?? 0, now, now);
     setLinkTags(db, id, input.tags ?? []);
   });
   tx();
   // getLink no puede ser null: lo acabamos de insertar en la misma BD.
-  return getLink(db, id) as LinkWithTags;
+  return { link: getLink(db, id) as LinkWithTags, created: true };
 }
 
 export interface UpdateLinkInput {
@@ -194,8 +213,8 @@ export function updateLink(db: Db, id: string, patch: UpdateLinkInput): LinkWith
       vals.push(patch.title);
     }
     if (patch.url !== undefined) {
-      sets.push("url = ?", "domain = ?");
-      vals.push(patch.url, domainFromUrl(patch.url));
+      sets.push("url = ?", "domain = ?", "url_canon = ?");
+      vals.push(patch.url, domainFromUrl(patch.url), canonicalUrl(patch.url));
     }
     if (patch.day !== undefined) {
       sets.push("day = ?");
@@ -225,4 +244,24 @@ export function updateLink(db: Db, id: string, patch: UpdateLinkInput): LinkWith
 /** Borra una noticia (cascade en link_tags). Devuelve si existía. */
 export function deleteLink(db: Db, id: string): boolean {
   return db.query("DELETE FROM links WHERE id = ?").run(id).changes > 0;
+}
+
+/**
+ * Backfill de `url_canon` para las filas previas a la migración 002 (las que
+ * quedaron NULL). Usa la MISMA canonicalización que la escritura para que el
+ * de-dup cubra también el histórico. Idempotente: sólo toca filas con
+ * `url_canon IS NULL`, así que es no-op tras la primera ejecución. `OR IGNORE`
+ * por si el histórico tuviera dos filas que colapsan a la misma (canon, día):
+ * preferimos dejar una sin canonicalizar a abortar el arranque del servidor.
+ */
+export function backfillUrlCanon(db: Db): void {
+  const rows = db
+    .query<{ id: string; url: string }, []>("SELECT id, url FROM links WHERE url_canon IS NULL")
+    .all();
+  if (rows.length === 0) return;
+  const upd = db.query("UPDATE OR IGNORE links SET url_canon = ? WHERE id = ?");
+  const tx = db.transaction(() => {
+    for (const r of rows) upd.run(canonicalUrl(r.url), r.id);
+  });
+  tx();
 }
