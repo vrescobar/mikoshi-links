@@ -1,0 +1,117 @@
+/* BootSequence — log de arranque retro.
+ * Portado de ~/projects/mikoshi-design/src/components/fx/BootSequence.module.css. */
+
+.boot {
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-md);
+  line-height: 1.7;
+  color: var(--mks-text);
+  text-align: left;
+}
+
+.banner {
+  margin: 0 0 var(--mks-space-3);
+  font-family: inherit;
+  font-size: var(--mks-text-sm);
+  color: var(--mks-accent);
+  text-shadow: 0 0 8px var(--mks-accent-glow);
+  white-space: pre-wrap;
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mks-space-2);
+  white-space: pre-wrap;
+  min-width: 0;
+}
+
+.prompt {
+  color: var(--mks-text-muted);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.text {
+  color: var(--mks-text);
+  white-space: pre-wrap;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.cursor {
+  color: var(--mks-accent);
+  text-shadow: 0 0 8px var(--mks-accent-glow);
+  animation: boot-cursor 1s step-end infinite;
+  flex-shrink: 0;
+}
+
+.idle {
+  animation-duration: 1.2s;
+}
+
+@keyframes boot-cursor {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.tag {
+  margin-left: auto;
+  padding-left: var(--mks-space-3);
+  font-size: var(--mks-text-sm);
+  letter-spacing: var(--mks-tracking-wide);
+  white-space: pre;
+  flex-shrink: 0;
+}
+
+.ok {
+  color: var(--mks-ok);
+  text-shadow: 0 0 6px var(--mks-ok-line);
+}
+
+.fail {
+  color: var(--mks-danger);
+  text-shadow: 0 0 6px var(--mks-danger-glow);
+  animation: boot-fail-flash 0.4s var(--mks-ease) 1;
+}
+
+.warn {
+  color: var(--mks-warn);
+}
+
+.info {
+  color: var(--mks-text-muted);
+}
+
+@keyframes boot-fail-flash {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor,
+  .fail {
+    animation: none;
+  }
+}

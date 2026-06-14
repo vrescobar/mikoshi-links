@@ -3,17 +3,19 @@
 // (React → Preact), SIN columnas de puntos (PTS), comentarios (⌗) ni hilos:
 // aquí no hay usuarios. Se conserva el lenguaje visual (CRT, neón, glitch
 // aleatorio por fila, interferencia, cascade, brackets HUD).
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, type LinkItem, type Tag } from "../../lib/api";
 import { fuzzySearch, makeFuse } from "../../lib/fuzzy";
 import { useReducedMotion } from "../../lib/useReducedMotion";
+import { useKeyboardShortcut } from "../../lib/useKeyboardShortcut";
 import { ConsoleFrame } from "../../components/fx/ConsoleFrame";
 import { ConsoleStatusBar } from "../../components/fx/ConsoleStatusBar";
+import { CommandPalette } from "../../components/fx/CommandPalette";
 import { NeonSign, type NeonFlicker } from "../../components/fx/NeonSign";
 import { GlitchText, type GlitchTrigger } from "../../components/fx/GlitchText";
 import styles from "./NetFeed.module.css";
 
-const BRAND = "Netfeed · Salmorejoperfecto";
+const BRAND = "Netfeed del Salmorejo Perfecto";
 
 /** Corrupción por-fila (por día): unos pocos enlaces con glitch RGB, otros con
  *  un barrido de "interferencia". Aleatorio en cada carga, pero todo es
@@ -73,9 +75,36 @@ export function NetFeed() {
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  // Corpus completo para la búsqueda fuzzy GLOBAL (palette Ctrl+K): toda la BD,
+  // no sólo el día visible. Se carga perezosamente la primera vez que se abre.
+  const [allLinks, setAllLinks] = useState<LinkItem[] | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const day = days[dayIndex] ?? null;
+
+  // Ctrl/Cmd+K abre el buscador tipo terminal (overlay), también mientras se
+  // teclea en el campo del día (skipWhenTyping: false).
+  const openPalette = useCallback((e?: KeyboardEvent) => {
+    e?.preventDefault();
+    setPaletteOpen(true);
+  }, []);
+  useKeyboardShortcut("mod+k", openPalette, { skipWhenTyping: false });
+
+  // Carga (una vez) el corpus completo cuando se abre la palette por primera vez.
+  useEffect(() => {
+    if (!paletteOpen || allLinks) return;
+    let alive = true;
+    api
+      .allLinks()
+      .then((r) => alive && setAllLinks(r.links))
+      .catch(() => {
+        /* si falla, la palette cae al set del día (abajo) */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [paletteOpen, allLinks]);
 
   // 1) Lista de días (eje de la paginación), una vez.
   useEffect(() => {
@@ -182,6 +211,7 @@ export function NetFeed() {
   const statusMeta = `${day ?? "—"} · ${visible.length} SEÑALES${query || activeTag ? " · FILTRADO" : ""}`;
 
   return (
+    <>
     <ConsoleFrame
       brand={
         <NeonSign
@@ -198,13 +228,13 @@ export function NetFeed() {
         { key: "drop", value: days.length > 0 ? `${dayIndex + 1}/${days.length}` : "0/0" },
         { key: "señales", value: visible.length, optional: true },
       ]}
-      command={{ label: "/", onTrigger: () => searchRef.current?.focus(), ariaLabel: "Enfocar búsqueda" }}
+      command={{ label: "⌘K BUSCAR", onTrigger: () => setPaletteOpen(true), ariaLabel: "Abrir búsqueda (Ctrl+K)" }}
       footer={
         <ConsoleStatusBar
           pill={{ label: "NETFEED" }}
           prompt="$"
           meta={statusMeta}
-          hints="◂ ▸ días · / busca · esc limpia"
+          hints="⌘K busca · ◂ ▸ días · esc limpia"
           scope={{ wave: "composite", tone: "accent" }}
         />
       }
@@ -343,5 +373,7 @@ export function NetFeed() {
         )}
       </div>
     </ConsoleFrame>
+    <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} links={allLinks ?? links} />
+    </>
   );
 }

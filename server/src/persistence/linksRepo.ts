@@ -72,6 +72,26 @@ function attachTags(db: Db, rows: LinkRow[]): LinkWithTags[] {
   return rows.map((r) => ({ ...mapLink(r), tags: byLink.get(r.id) ?? [] }));
 }
 
+/** Conteos globales para la portada (boot sequence): total de links y de días. */
+export function countStats(db: Db): { links: number; days: number } {
+  const links =
+    db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM links").get()?.n ?? 0;
+  const days =
+    db.query<{ n: number }, []>("SELECT COUNT(DISTINCT day) AS n FROM links").get()?.n ?? 0;
+  return { links, days };
+}
+
+/** Todas las noticias (todos los días) con sus tags, orden de portada. Sirve a
+ *  la búsqueda fuzzy GLOBAL del cliente (palette Ctrl+K), no sólo el día visible. */
+export function listAllLinks(db: Db): LinkWithTags[] {
+  const rows = db
+    .query<LinkRow, []>(
+      "SELECT * FROM links ORDER BY day DESC, sort_rank ASC, created_at ASC",
+    )
+    .all();
+  return attachTags(db, rows);
+}
+
 /** Días distintos con noticias, descendente (eje de la paginación). */
 export function listDays(db: Db): string[] {
   return db

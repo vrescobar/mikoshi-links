@@ -4,6 +4,7 @@
 // analógico (NoiseOverlay) cubre toda la app, incluida la banda.
 import { NetFeed } from "../features/feed/NetFeed";
 import { NoiseOverlay } from "../components/fx/NoiseOverlay";
+import { BootGate } from "./BootGate";
 import styles from "./App.module.css";
 
 export function App() {
@@ -13,6 +14,7 @@ export function App() {
         <NetFeed />
       </div>
       <NoiseOverlay />
+      <BootGate />
     </>
   );
 }

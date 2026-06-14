@@ -5,10 +5,10 @@
  * Portado de ~/projects/mikoshi-design/src/components/console/ConsoleFrame.module.css.
  */
 
+/* El chasis (marco del monitor): conserva borde + bisel SIEMPRE, también con el
+   tubo apagado. La imagen vive en .tube, que colapsa con la animación de power. */
 .shell {
   position: relative;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -22,15 +22,120 @@
   /* Bisel: un fino reborde de luz de fósforo + una viñeta interior profunda
      para que la pantalla lea como un tubo curvado, no un panel plano. */
   box-shadow:
-    inset 0 0 6px rgba(120, 255, 200, 0.06),
+    inset 0 0 6px rgba(255, 200, 120, 0.06),
     inset 0 0 140px rgba(0, 0, 0, 0.6),
     var(--mks-shadow-soft);
+}
+
+/* La "pantalla" — grid header/body/footer. transform-origin centrado para que
+   el power-off colapse hacia el centro como un tubo real. */
+.tube {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  transform-origin: 50% 50%;
 }
 
 /* Llena el viewport menos la banda --mks-space-5 del decorador global. */
 .fullscreen {
   height: calc(100dvh - 2 * var(--mks-space-5, 24px));
   min-height: 540px;
+}
+
+/* ───────────────────────────────────────── power toggle + transición CRT */
+.power {
+  position: absolute;
+  top: var(--mks-space-2);
+  right: var(--mks-space-2);
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: var(--mks-text-md);
+  line-height: 1;
+  color: var(--mks-accent);
+  background: var(--mks-frame-bg-chip-idle);
+  border: 1px solid var(--mks-accent-line);
+  border-radius: 50%;
+  cursor: pointer;
+  text-shadow: 0 0 6px var(--mks-accent-glow);
+  box-shadow: 0 0 8px -2px var(--mks-accent-glow);
+  transition: box-shadow var(--mks-dur-fast) var(--mks-ease),
+    color var(--mks-dur-fast) var(--mks-ease),
+    border-color var(--mks-dur-fast) var(--mks-ease);
+}
+.power:hover {
+  box-shadow: 0 0 12px var(--mks-accent-glow), inset 0 0 8px var(--mks-accent-tint-2);
+}
+/* Apagado: el botón queda tenue (sólo brasa), es el único modo de re-encender. */
+.powerOff {
+  color: var(--mks-text-muted);
+  border-color: var(--mks-border-strong);
+  text-shadow: none;
+  box-shadow: none;
+}
+
+/* On: una línea brillante se expande desde el centro, sobre-brilla, asienta.
+   Off: la imagen se aplasta a una línea, la línea encoge a un punto y muere. */
+.poweringOn {
+  animation: crtp-on 480ms var(--mks-ease) both;
+}
+.poweringOff {
+  animation: crtp-off 420ms var(--mks-ease) both;
+}
+.off {
+  transform: scale(0, 0.004);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes crtp-on {
+  0% {
+    transform: scale(0, 0.004);
+    opacity: 0;
+    filter: brightness(6);
+  }
+  18% {
+    transform: scale(1, 0.004);
+    opacity: 1;
+    filter: brightness(6);
+  }
+  62% {
+    transform: scale(1, 1);
+    filter: brightness(1.6);
+  }
+  100% {
+    transform: scale(1, 1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes crtp-off {
+  0% {
+    transform: scale(1, 1);
+    opacity: 1;
+    filter: brightness(1);
+  }
+  45% {
+    transform: scale(1, 0.004);
+    opacity: 1;
+    filter: brightness(5);
+  }
+  78% {
+    transform: scale(0.12, 0.004);
+    opacity: 1;
+    filter: brightness(8);
+  }
+  100% {
+    transform: scale(0, 0.004);
+    opacity: 0;
+    filter: brightness(0);
+  }
 }
 
 /*
@@ -239,5 +344,10 @@
   .scan::before {
     animation: none;
     opacity: 0;
+  }
+  /* Sin animación de tubo: el power conmuta de golpe (la clase .off ya colapsa). */
+  .poweringOn,
+  .poweringOff {
+    animation: none;
   }
 }

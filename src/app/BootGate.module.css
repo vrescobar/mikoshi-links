@@ -1,0 +1,69 @@
+/* BootGate — pantalla de arranque a viewport completo (sobre toda la app). */
+
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background:
+    radial-gradient(120% 90% at 50% 0%, var(--mks-accent-tint), transparent 60%),
+    var(--mks-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--mks-space-5) var(--mks-space-4);
+  cursor: pointer;
+  overflow-y: auto;
+  box-shadow: inset 0 0 160px rgba(0, 0, 0, 0.6);
+  /* Scanlines sutiles para vender el tubo durante el arranque. */
+  background-blend-mode: normal;
+  animation: global(mks-fade-up) 0.2s ease-out both;
+}
+
+.inner {
+  width: min(680px, 100%);
+  position: relative;
+}
+
+.warming {
+  margin: 0;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-sm);
+  color: var(--mks-accent);
+  text-shadow: 0 0 8px var(--mks-accent-glow);
+  white-space: pre-wrap;
+}
+
+.skip {
+  position: fixed;
+  bottom: var(--mks-space-5);
+  right: var(--mks-space-5);
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  text-transform: uppercase;
+  color: var(--mks-text-muted);
+  background: var(--mks-frame-bg-chip-idle);
+  border: 1px solid var(--mks-border-strong);
+  border-radius: var(--mks-radius-sm);
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: color var(--mks-dur-fast) var(--mks-ease),
+    border-color var(--mks-dur-fast) var(--mks-ease);
+}
+.skip:hover {
+  color: var(--mks-accent);
+  border-color: var(--mks-accent-line);
+}
+
+@media (max-width: 560px) {
+  .skip {
+    bottom: var(--mks-space-3);
+    right: var(--mks-space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen {
+    animation: none;
+  }
+}

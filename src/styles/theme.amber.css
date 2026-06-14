@@ -1,0 +1,37 @@
+/*
+ * OVERRIDE LOCAL — re-tematiza Mikoshi a ÁMBAR (monitor de fósforo ambarino,
+ * estética CRT 1986). theme.tokens.css es la fuente vendorizada (no editar a
+ * mano); este fichero la sobreescribe DESPUÉS, sólo la familia de acento y los
+ * tokens derivados del acento. Los colores semánticos (ok=verde, fail=rojo,
+ * warn) se conservan: son estado, no tema.
+ *
+ * Acento ámbar: #ffb000 == rgb(255, 176, 0).
+ */
+:root {
+  /* Acento primario → ámbar (mismo escalado de alfa que el original). */
+  --mks-accent: #ffb000;
+  --mks-accent-tint: rgba(255, 176, 0, 0.06);
+  --mks-accent-tint-2: rgba(255, 176, 0, 0.1);
+  --mks-accent-soft: rgba(255, 176, 0, 0.14);
+  --mks-accent-strong: rgba(255, 176, 0, 0.22);
+  --mks-accent-line: rgba(255, 176, 0, 0.3);
+  --mks-accent-glow: rgba(255, 176, 0, 0.55);
+
+  /* Secundario/terciario → tonos cálidos (nada de cian/magenta sueltos). */
+  --mks-secondary: #ffcf5e;
+  --mks-secondary-soft: rgba(255, 207, 94, 0.14);
+  --mks-tertiary: #ff8c42;
+  --mks-tertiary-soft: rgba(255, 140, 66, 0.14);
+  --mks-tertiary-glow: rgba(255, 140, 66, 0.55);
+
+  /* Superficies de marco derivadas del acento. */
+  --mks-frame-bg-chip-hover: rgba(255, 176, 0, 0.05);
+  --mks-frame-bg-chip-active: rgba(255, 176, 0, 0.1);
+  --mks-frame-halo-soft: rgba(255, 176, 0, 0.32);
+  --mks-frame-line-quiet: hsl(38, 100%, 34%);
+  --mks-frame-line-active: hsl(41, 100%, 58%);
+
+  /* FX de fondo + scanlines → tinte ámbar. */
+  --mks-bg-glow-accent: rgba(255, 176, 0, 0.06);
+  --mks-scanlines-stripe: rgba(255, 176, 0, 0.02);
+}

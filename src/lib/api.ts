@@ -33,9 +33,18 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 // TODO(impl): tipar contra las respuestas reales cuando los handlers existan.
+/** Conteos globales (boot sequence): total de links y de días con contenido. */
+export interface Stats {
+  links: number;
+  days: number;
+}
+
 export const api = {
   days: () => getJson<{ days: string[] }>("/api/days"),
   links: (day?: string) =>
     getJson<FeedDay>(`/api/links${day ? `?day=${encodeURIComponent(day)}` : ""}`),
+  /** Todas las noticias (todos los días) — para la búsqueda fuzzy global. */
+  allLinks: () => getJson<{ links: LinkItem[] }>("/api/links/all"),
   tags: () => getJson<{ tags: Tag[] }>("/api/tags"),
+  stats: () => getJson<Stats>("/api/stats"),
 };

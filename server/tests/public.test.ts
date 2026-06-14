@@ -80,6 +80,36 @@ describe("GET /api/links", () => {
   });
 });
 
+describe("GET /api/links/all", () => {
+  it("devuelve TODAS las noticias de todos los días (búsqueda global)", async () => {
+    const { app, auth } = adminApp();
+    await seed(app, auth);
+    const res = await app.request("/api/links/all");
+    expect(res.status).toBe(200);
+    const { links } = (await res.json()) as { links: { title: string; day: string }[] };
+    expect(links).toHaveLength(3);
+    // Cubre los dos días (no sólo el más reciente).
+    expect([...new Set(links.map((l) => l.day))].sort()).toEqual(["2026-06-01", "2026-06-10"]);
+    expect(links.map((l) => l.title).sort()).toEqual(["primero", "segundo", "viejo"]);
+  });
+});
+
+describe("GET /api/stats", () => {
+  it("devuelve total de links y días distintos", async () => {
+    const { app, auth } = adminApp();
+    await seed(app, auth);
+    const res = await app.request("/api/stats");
+    expect(res.status).toBe(200);
+    expect((await res.json()) as { links: number; days: number }).toEqual({ links: 3, days: 2 });
+  });
+
+  it("BD vacía → ceros", async () => {
+    const { app } = adminApp();
+    const res = await app.request("/api/stats");
+    expect((await res.json()) as unknown).toEqual({ links: 0, days: 0 });
+  });
+});
+
 describe("GET /api/tags", () => {
   it("devuelve todos los tags con color", async () => {
     const { app, auth } = adminApp();

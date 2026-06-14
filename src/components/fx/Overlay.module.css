@@ -1,0 +1,78 @@
+/* Overlay — backdrop + panel modal con entrada COLD BOOT.
+ * Portado de ~/projects/mikoshi-design/src/components/feedback/Overlay.module.css. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--mks-backdrop);
+  backdrop-filter: blur(2px);
+  z-index: var(--mks-z-overlay);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh var(--mks-space-4) var(--mks-space-4);
+  animation: global(mks-fade-up) 0.16s ease-out both;
+}
+
+/* POWER-ON — el panel se enciende desde una línea brillante plana. */
+.panel {
+  background: var(--mks-bg-surface);
+  border: 1px solid var(--mks-border-strong);
+  box-shadow: 0 0 0 1px var(--mks-accent-soft), var(--mks-shadow-soft);
+  width: min(640px, 100%);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--mks-radius-md);
+  overflow: hidden;
+  transform-origin: top;
+  animation: global(mks-power-on) 0.24s var(--mks-ease-cine) both;
+}
+
+.header {
+  position: relative;
+  padding: var(--mks-space-3) var(--mks-space-4);
+  border-bottom: 1px solid var(--mks-border);
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-sm);
+  text-transform: uppercase;
+  letter-spacing: var(--mks-tracking-hud);
+  color: var(--mks-text-muted);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mks-space-3);
+}
+
+/* CHARGE — la regla de cabecera carga tras encender el panel. */
+.header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--mks-accent), transparent 75%);
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: global(mks-charge) var(--mks-dur-cine-fast) var(--mks-ease-cine) 0.2s both;
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--mks-space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .panel {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .header::after {
+    animation: none;
+    transform: scaleX(1);
+  }
+}

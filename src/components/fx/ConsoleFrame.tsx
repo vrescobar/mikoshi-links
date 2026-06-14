@@ -11,6 +11,8 @@
 // (React → Preact). Sin el <NoiseOverlay> interno del original: el grano global
 // lo pinta App.
 import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { useReducedMotion } from "../../lib/useReducedMotion";
 import { NeonSign } from "./NeonSign";
 import styles from "./ConsoleFrame.module.css";
 
@@ -42,8 +44,12 @@ export interface ConsoleFrameProps {
   fullscreen?: boolean;
   /** Renderiza la capa CRT scanline / viñeta / glare (defecto true). */
   crt?: boolean;
+  /** Botón de encendido del tubo (animación clásica on/off). Defecto true. */
+  powerToggle?: boolean;
   class?: string;
 }
+
+type PowerPhase = "on" | "off" | "powering-on" | "powering-off";
 
 export function ConsoleFrame({
   children,
@@ -54,50 +60,104 @@ export function ConsoleFrame({
   footer,
   fullscreen = true,
   crt = true,
+  powerToggle = true,
   class: className,
 }: ConsoleFrameProps) {
+  const reduced = useReducedMotion();
   const hasHeader = brand != null || brandSub != null || !!meta?.length || !!command;
+
+  // Estado de encendido del tubo. Al alternar, anima la transición CRT clásica:
+  // on = una línea brillante que se expande a imagen; off = la imagen colapsa a
+  // una línea y luego a un punto que se apaga.
+  const [powered, setPowered] = useState(true);
+  const prev = useRef(powered);
+  const [phase, setPhase] = useState<PowerPhase>("on");
+
+  useEffect(() => {
+    if (prev.current === powered) return;
+    prev.current = powered;
+    if (reduced) {
+      setPhase(powered ? "on" : "off");
+      return;
+    }
+    if (powered) {
+      setPhase("powering-on");
+      const t = setTimeout(() => setPhase("on"), 480);
+      return () => clearTimeout(t);
+    }
+    setPhase("powering-off");
+    const t = setTimeout(() => setPhase("off"), 420);
+    return () => clearTimeout(t);
+  }, [powered, reduced]);
+
+  const phaseClass =
+    phase === "powering-on"
+      ? styles.poweringOn
+      : phase === "powering-off"
+        ? styles.poweringOff
+        : phase === "off"
+          ? styles.off
+          : "";
+
   return (
     <div class={[styles.shell, fullscreen ? styles.fullscreen : "", className].filter(Boolean).join(" ")}>
-      {hasHeader && (
-        <header class={styles.header}>
-          <div class={styles.brandWrap}>
-            {typeof brand === "string" ? (
-              <NeonSign as="span" class={styles.brand} tone="accent" flicker="subtle" text={brand} />
-            ) : (
-              brand
-            )}
-            {brandSub != null && <span class={styles.brandSub}>{brandSub}</span>}
-          </div>
-
-          {(!!meta?.length || command) && (
-            <div class={styles.headMeta}>
-              {meta?.map((m) => (
-                <span key={m.key} class={[styles.metaItem, m.optional ? styles.optional : ""].filter(Boolean).join(" ")}>
-                  <span class={styles.metaKey}>{m.key}</span>
-                  <span class={styles.metaVal}>{m.value}</span>
-                </span>
-              ))}
-              {command && (
-                <button
-                  type="button"
-                  class={styles.kbdHint}
-                  onClick={command.onTrigger}
-                  aria-label={command.ariaLabel ?? "Enfocar búsqueda"}
-                >
-                  {command.label ?? "⌘K"}
-                </button>
-              )}
-            </div>
-          )}
-        </header>
+      {powerToggle && (
+        <button
+          type="button"
+          class={[styles.power, powered ? "" : styles.powerOff].filter(Boolean).join(" ")}
+          onClick={() => setPowered((p) => !p)}
+          aria-pressed={powered}
+          aria-label={powered ? "Apagar el tubo" : "Encender el tubo"}
+          title={powered ? "Apagar el tubo" : "Encender el tubo"}
+        >
+          ⏻
+        </button>
       )}
 
-      <div class={styles.body}>{children}</div>
+      <div class={[styles.tube, phaseClass].filter(Boolean).join(" ")} aria-hidden={phase === "off"}>
+        {hasHeader && (
+          <header class={styles.header}>
+            <div class={styles.brandWrap}>
+              {typeof brand === "string" ? (
+                <NeonSign as="span" class={styles.brand} tone="accent" flicker="subtle" text={brand} />
+              ) : (
+                brand
+              )}
+              {brandSub != null && <span class={styles.brandSub}>{brandSub}</span>}
+            </div>
 
-      {footer != null && <div class={styles.footer}>{footer}</div>}
+            {(!!meta?.length || command) && (
+              <div class={styles.headMeta}>
+                {meta?.map((m) => (
+                  <span
+                    key={m.key}
+                    class={[styles.metaItem, m.optional ? styles.optional : ""].filter(Boolean).join(" ")}
+                  >
+                    <span class={styles.metaKey}>{m.key}</span>
+                    <span class={styles.metaVal}>{m.value}</span>
+                  </span>
+                ))}
+                {command && (
+                  <button
+                    type="button"
+                    class={styles.kbdHint}
+                    onClick={command.onTrigger}
+                    aria-label={command.ariaLabel ?? "Abrir búsqueda"}
+                  >
+                    {command.label ?? "⌘K"}
+                  </button>
+                )}
+              </div>
+            )}
+          </header>
+        )}
 
-      {crt && <div class={styles.scan} aria-hidden="true" />}
+        <div class={styles.body}>{children}</div>
+
+        {footer != null && <div class={styles.footer}>{footer}</div>}
+
+        {crt && <div class={styles.scan} aria-hidden="true" />}
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@
  * (tokens + verbos de animación) y fija el lienzo base oscuro de Mikoshi.
  */
 @import "./styles/theme.tokens.css";
+@import "./styles/theme.amber.css";
 @import "./styles/fx.css";
 
 *,

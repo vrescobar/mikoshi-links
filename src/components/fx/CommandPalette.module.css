@@ -1,0 +1,106 @@
+/* CommandPalette — piel de terminal (mikoshi:~$).
+ * Adaptado de ~/projects/mikoshi-design/src/components/feedback/CommandPalette.module.css. */
+
+.shellRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mks-space-2);
+  padding: var(--mks-space-3) var(--mks-space-4);
+  background: var(--mks-bg);
+  border: 1px solid var(--mks-border);
+  border-radius: var(--mks-radius-sm);
+}
+
+.shellPrompt {
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-base);
+  color: var(--mks-accent);
+  text-shadow: 0 0 8px var(--mks-accent-glow);
+  flex-shrink: 0;
+}
+
+.shellInput {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-base);
+  color: var(--mks-text-strong);
+  caret-color: var(--mks-accent);
+  padding: 0;
+}
+.shellInput::placeholder {
+  color: var(--mks-text-muted);
+}
+
+.shellList {
+  list-style: none;
+  padding: 0;
+  margin: var(--mks-space-3) 0 0;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--mks-font-mono);
+}
+
+.shellOption {
+  display: flex;
+  align-items: baseline;
+  gap: var(--mks-space-3);
+  padding: 6px var(--mks-space-3);
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  min-width: 0;
+}
+.shellOption:hover,
+.shellOption.active {
+  background: var(--mks-accent-soft);
+  border-left-color: var(--mks-accent);
+}
+
+.shellCmd {
+  color: var(--mks-text-strong);
+  font-size: var(--mks-text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Chevron: el hueco se reserva siempre; sólo cambia la opacidad. */
+.shellCmd::before {
+  content: "❯ ";
+  color: var(--mks-accent);
+  opacity: 0;
+}
+.shellOption.active .shellCmd::before,
+.shellOption:hover .shellCmd::before {
+  opacity: 1;
+}
+
+.shellComment {
+  color: var(--mks-text-muted);
+  font-size: var(--mks-text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 45%;
+}
+
+.empty {
+  padding: var(--mks-space-3);
+  color: var(--mks-text-muted);
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-sm);
+}
+
+.shellHint {
+  margin: var(--mks-space-3) 0 0;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  color: var(--mks-text-muted);
+  letter-spacing: var(--mks-tracking-hud);
+}
