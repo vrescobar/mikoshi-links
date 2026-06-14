@@ -11,7 +11,11 @@
 # unidireccional: mikoshi-links NUNCA importa ni conoce a mikoshi.
 slug: links
 name: Mikoshi Links
-upstream: http://127.0.0.1:7100
+# Despliegue de producción: proceso Bun autónomo tras Nginx Proxy Manager.
+# Es la URL que mikoshi usa para el healthcheck/registro; la URL efectiva del
+# write-path del skill la fija el secreto system `mikoshi_links_api_url` (mismo
+# valor). Ver DEPLOYMENT.md. En dev sería http://127.0.0.1:7100.
+upstream: https://links.example.com
 healthcheck: /api/health
 skills:
   - mikoshi/skills/links
