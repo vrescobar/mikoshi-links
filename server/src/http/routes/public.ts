@@ -1,28 +1,25 @@
 // API pública de LECTURA (sin auth) — la consume la SPA.
 //
-// Contrato (cuerpos = STUB; implementación en TASKS.md, épica B):
-//   GET /api/days            → string[] de días con noticias, desc.
-//                              p.ej. ["2026-06-14","2026-06-13"]
+//   GET /api/days            → { days: string[] }  (desc) p.ej. ["2026-06-14",…]
 //   GET /api/links?day=YYYY-MM-DD
 //                            → { day, links: LinkWithTags[] } (orden sort_rank).
 //                              Sin `day` → el día más reciente con contenido.
-//   GET /api/tags            → Tag[] (paleta completa, para chips de color).
+//   GET /api/tags            → { tags: Tag[] } (paleta completa, para chips).
 //
 // La búsqueda difusa (fuzzy) NO vive aquí: es cliente (Fuse.js sobre el set del
 // día). Si en el futuro el corpus crece, se añade FTS5 server-side (ver TASKS).
 import type { Hono } from "hono";
 import type { Db } from "../../../db";
+import { listDays, getFeed } from "../../persistence/linksRepo";
+import { listTags } from "../../persistence/tagsRepo";
 
-export function registerPublicRoutes(app: Hono, _db: Db): void {
-  // TODO(impl): listar días distintos con noticias.
-  app.get("/api/days", (c) => c.json({ todo: "GET /api/days", days: [] as string[] }));
+export function registerPublicRoutes(app: Hono, db: Db): void {
+  app.get("/api/days", (c) => c.json({ days: listDays(db) }));
 
-  // TODO(impl): noticias del día (+ tags resueltos vía link_tags).
   app.get("/api/links", (c) => {
     const day = c.req.query("day") ?? null;
-    return c.json({ todo: "GET /api/links", day, links: [] as unknown[] });
+    return c.json(getFeed(db, day));
   });
 
-  // TODO(impl): devolver todos los tags con color/glifo.
-  app.get("/api/tags", (c) => c.json({ todo: "GET /api/tags", tags: [] as unknown[] }));
+  app.get("/api/tags", (c) => c.json({ tags: listTags(db) }));
 }

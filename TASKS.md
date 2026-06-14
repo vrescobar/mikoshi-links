@@ -23,25 +23,25 @@ Leyenda: 🟢 listo · 🟡 stub/parcial · ⚪ pendiente.
 
 ---
 
-## Épica B — API pública de lectura ⚪
+## Épica B — API pública de lectura 🟢 (hecho)
 
-- [ ] `GET /api/days` — días distintos con noticias (DESC).
-- [ ] `GET /api/links?day=` — noticias del día + tags resueltos (join `link_tags`),
+- [x] `GET /api/days` — días distintos con noticias (DESC).
+- [x] `GET /api/links?day=` — noticias del día + tags resueltos (join `link_tags`),
       orden `sort_rank, created_at`. Sin `day` → día más reciente.
-- [ ] `GET /api/tags` — todos los tags (color/glifo).
-- [ ] Repositorio de lectura (queries parametrizadas, sin N+1 en los tags).
-- [ ] Tests de cada endpoint con BD sembrada.
+- [x] `GET /api/tags` — todos los tags (color/glifo).
+- [x] Repositorio de lectura (queries parametrizadas, sin N+1 en los tags).
+- [x] Tests de cada endpoint con BD sembrada.
 
-## Épica C — API admin de escritura (Bearer) ⚪
+## Épica C — API admin de escritura (Bearer) 🟢 (hecho)
 
-- [ ] `GET /api/admin/tags` — para que mikoshi reutilice categorías existentes.
-- [ ] `POST /api/admin/tags` — `{ label, color, glyph? }`; valida hex; UNIQUE por label.
-- [ ] `POST /api/admin/links` — `{ title, url, day?, summary?, tags? }`; deriva
+- [x] `GET /api/admin/tags` — para que mikoshi reutilice categorías existentes.
+- [x] `POST /api/admin/tags` — `{ label, color, glyph? }`; valida hex; UNIQUE por label.
+- [x] `POST /api/admin/links` — `{ title, url, day?, summary?, tags? }`; deriva
       `domain` de `url`; `day` por defecto hoy (UTC); upsert de tags por label.
-- [ ] `PATCH /api/admin/links/:id` — edición parcial.
-- [ ] `DELETE /api/admin/links/:id` — borra (cascade).
-- [ ] Validación Zod (`@hono/zod-validator`) + envelope de error consistente.
-- [ ] Tests: auth (401/503), validación, creación con tags nuevos/reutilizados.
+- [x] `PATCH /api/admin/links/:id` — edición parcial.
+- [x] `DELETE /api/admin/links/:id` — borra (cascade).
+- [x] Validación Zod (`@hono/zod-validator`) + envelope de error consistente.
+- [x] Tests: auth (401/503), validación, creación con tags nuevos/reutilizados.
 
 ## Épica D — Portada NetFeed (Preact) ⚪
 
