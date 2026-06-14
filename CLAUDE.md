@@ -59,8 +59,21 @@ cámbialo en los cuatro sitios.
    extensión (deploy). Avisa a Víctor por DM si el cambio es relevante (ver
    convención en `~/projects/mikoshi/CLAUDE.md`).
 
+## Despliegue
+
+Producción = **un solo proceso Bun** sirviendo `dist/` + API tras un reverse
+proxy (TLS en el proxy), bajo `systemd --user`. Procedimiento **repetible** y
+operación en **[`DEPLOYMENT.md`](DEPLOYMENT.md)**; el handoff de los pasos con
+privilegios (DNS/proxy/linger) en [`deploy/HANDOFF-luis.md`](deploy/HANDOFF-luis.md).
+Despliegue de referencia: `https://links.example.com`. Re-deploy con
+`scripts/deploy-remote.sh <user@host>`. La admin key **nunca** se commitea (vive
+en el `.env` del host y en el SecretStore de mikoshi). Para apuntar mikoshi a
+este despliegue, el skill usa el secreto system `mikoshi_links_api_url` (ver
+DEPLOYMENT.md, Parte C).
+
 ## Estado actual
 
-**Scaffolding.** Los handlers de API, la lógica del skill y el feed rico son
-**stubs comentados** (`TODO(impl)`). El plan de implementación está en
-[`TASKS.md`](TASKS.md).
+**Funcional.** Épicas B–F completas (persistencia + API pública/admin con Zod,
+skill de escritura, seed de dev y portada NetFeed con FX). Pendiente: épica G
+(deploy vía mikoshi-stack / ext-install) y activación del wiring remoto. El
+backlog por épicas está en [`TASKS.md`](TASKS.md).

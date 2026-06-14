@@ -82,9 +82,14 @@ metadata:
       outputMode: stdout-json
       timeoutMs: 30000
       network: restricted-egress
+      # Egress permitido. Declarativo (mikoshi no lo fuerza hoy), pero refleja
+      # los destinos legítimos: localhost para dev, y el despliegue de producción
+      # (links.example.com) cuando MIKOSHI_LINKS_API_URL apunta ahí.
+      # La URL efectiva la fija el secreto system `mikoshi_links_api_url`.
       allowedHosts:
         - 127.0.0.1:7100
         - localhost:7100
+        - links.example.com:443
     sampleInput:
       tool: list_tags
       input: {}

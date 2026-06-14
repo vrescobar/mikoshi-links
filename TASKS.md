@@ -67,18 +67,26 @@ Leyenda: 🟢 listo · 🟡 stub/parcial · ⚪ pendiente.
 - [x] Seed de desarrollo (algunas noticias + tags de ejemplo) tras un flag.
 - [ ] (futuro) FTS5 + `GET /api/search` cross-día si el corpus crece.
 
-## Épica G — Despliegue ⚪
+## Épica G — Despliegue ⚪ (mikoshi-stack, en la Jetson)
 
 - [ ] `~/.config/mikoshi-stack/env.d/links.env` con `MIKOSHI_LINKS_ADMIN_KEY` (`openssl rand -hex 32`).
 - [ ] `~/data/mikoshi-stack/links/` (volumen de estado).
 - [ ] `bun scripts/deploy.ts --only links --dry-run` y luego real.
 - [ ] Healthcheck verde (`/api/health`) + extensión registrada en mikoshi.
 
+> **Despliegue remoto independiente (host prestado `links.example.com`)**: hecho
+> aparte del flujo mikoshi-stack, como **un solo proceso Bun bajo `systemd --user`** tras Nginx
+> Proxy Manager. Runbook repetible en [`DEPLOYMENT.md`](DEPLOYMENT.md); handoff de los pasos
+> root en [`deploy/HANDOFF-luis.md`](deploy/HANDOFF-luis.md). Estado: app desplegada y
+> verificada en el host; pendientes los pasos de `luis` (DNS/NPM/linger) y la instalación de la
+> extensión en mikoshi (esta épica G) para el end-to-end.
+
 ---
 
 ## Lado mikoshi (en `~/projects/mikoshi`, durante el wiring/deploy)
 
-- [ ] Secreto `mikoshi_links_admin_key` en el `SecretStore` (scope global).
+- [x] Secretos `mikoshi_links_admin_key` y `mikoshi_links_api_url` en el `SecretStore` (scope
+      global/system) + declarados en `config/secrets.yaml`. (Para el despliegue remoto.)
 - [ ] `scripts/probe-mikoshi-links.ts` para probar el skill end-to-end.
 - [ ] (deploy) `ext-install` importa `mikoshi/skills/links`; el secreto se inyecta
       por env al runner del skill.

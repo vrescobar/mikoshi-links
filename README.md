@@ -6,8 +6,9 @@ Clon minimalista de **Hacker News**, extensión **independiente** de
 heredado del ejemplo **NetFeed** de [`mikoshi-design`](../mikoshi-design)
 (CRT, neón, glitch).
 
-> Estado: **scaffolding inicializado**. La implementación de features arranca
-> tras el visto bueno (ver [`TASKS.md`](TASKS.md)).
+> Estado: **funcional** — persistencia + API pública/admin, skill de escritura,
+> seed de dev y portada NetFeed completa (ver [`TASKS.md`](TASKS.md)). Despliegue
+> en producción documentado en [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ## Stack
 
@@ -34,7 +35,15 @@ bun run build && SERVE_SPA=dist bun run start
 ```
 
 Variables de entorno: copia `.env.example` a `.env`. La clave es
-`MIKOSHI_LINKS_ADMIN_KEY` (Bearer que protege `/api/admin/*`).
+`MIKOSHI_LINKS_ADMIN_KEY` (Bearer que protege `/api/admin/*`). `HOST` fija la
+interfaz de escucha (default `0.0.0.0`; en prod, una privada tras el proxy).
+
+### Producción
+
+Un único proceso Bun sirve `dist/` + API tras un reverse proxy (TLS en el proxy).
+Despliegue **repetible** y operación en **[`DEPLOYMENT.md`](DEPLOYMENT.md)**; el
+re-despliegue es `scripts/deploy-remote.sh <user@host>`. Pasos con privilegios
+(DNS, proxy, linger) en [`deploy/HANDOFF-luis.md`](deploy/HANDOFF-luis.md).
 
 ## Arquitectura (resumen)
 
@@ -61,6 +70,7 @@ unidireccional). Detalle completo en [`ARCHITECTURE.md`](ARCHITECTURE.md).
 ## Documentación
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — diseño, boundary, modelo de datos, API.
+- [`DEPLOYMENT.md`](DEPLOYMENT.md) — despliegue en producción (repetible) + operación.
 - [`TASKS.md`](TASKS.md) — backlog de implementación por épicas.
 - [`CLAUDE.md`](CLAUDE.md) — guía para agentes que trabajen en este repo.
 - [`CHANGELOG.md`](CHANGELOG.md) — historial.
