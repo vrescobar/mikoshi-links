@@ -22,7 +22,6 @@ import type { BootLine } from "../../components/fx/BootSequence";
 import type { ConsoleLine, HostEffects, ViewIntent } from "./types";
 import type { LinkItem, Tag } from "../../lib/api";
 import { useOsRuntime } from "./osRuntime";
-import { Overlay } from "../../components/fx/Overlay";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import styles from "./MikoshiShell.module.css";
 
@@ -99,111 +98,6 @@ function MatrixRain({ active }: { active: boolean }) {
 }
 
 /* ════════════════════════════════════════════════════════════════════════
- * MikoshiTerminal — overlay-consola (E2/E3). Reutiliza <Overlay>; el scrollback
- * y el dispatch viven en el runtime. (E3 lo moverá inline al footer del tubo.)
- * ════════════════════════════════════════════════════════════════════════ */
-
-const PROMPT = "johnny@mikoshi:~$";
-
-function lineClass(kind: ConsoleLine["kind"]): string {
-  switch (kind) {
-    case "in":
-      return styles.lineIn ?? "";
-    case "err":
-      return styles.lineErr ?? "";
-    case "sys":
-      return styles.lineSys ?? "";
-    default:
-      return "";
-  }
-}
-
-function MikoshiTerminal({
-  open,
-  onClose,
-  lines,
-  onSubmit,
-}: {
-  open: boolean;
-  onClose: () => void;
-  lines: ConsoleLine[];
-  onSubmit: (input: string) => void;
-}) {
-  const [input, setInput] = useState("");
-  const [history, setHistory] = useState<string[]>([]);
-  const [histIdx, setHistIdx] = useState(-1);
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [lines, open]);
-
-  const submit = useCallback(() => {
-    const raw = input;
-    setInput("");
-    setHistIdx(-1);
-    if (raw.trim()) setHistory((h) => [...h, raw]);
-    onSubmit(raw);
-  }, [input, onSubmit]);
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      submit();
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      if (!history.length) return;
-      const idx = histIdx < 0 ? history.length - 1 : Math.max(0, histIdx - 1);
-      setHistIdx(idx);
-      setInput(history[idx] ?? "");
-    } else if (e.key === "ArrowDown") {
-      e.preventDefault();
-      if (histIdx < 0) return;
-      const idx = histIdx + 1;
-      if (idx >= history.length) {
-        setHistIdx(-1);
-        setInput("");
-      } else {
-        setHistIdx(idx);
-        setInput(history[idx] ?? "");
-      }
-    }
-  };
-
-  return (
-    <Overlay title="mikoshi shell" open={open} onClose={onClose} labelId="mikoshi-shell">
-      <div class={styles.term}>
-        <div class={styles.scroll} ref={scrollRef}>
-          {lines.map((l, i) => (
-            <div key={i} class={`${styles.line} ${lineClass(l.kind)}`}>
-              {l.kind === "in" ? <span class={styles.linePrompt}>{PROMPT} </span> : null}
-              {l.text}
-            </div>
-          ))}
-        </div>
-        <div class={styles.inputRow}>
-          <span class={styles.termPrompt} aria-hidden="true">
-            {PROMPT}
-          </span>
-          <input
-            type="text"
-            class={styles.termInput}
-            value={input}
-            onInput={(e) => setInput((e.target as HTMLInputElement).value)}
-            onKeyDown={onKeyDown}
-            autoFocus
-            spellcheck={false}
-            autocomplete="off"
-            aria-label="Línea de órdenes"
-          />
-        </div>
-      </div>
-    </Overlay>
-  );
-}
-
-/* ════════════════════════════════════════════════════════════════════════
  * Contexto: el estado del OS que consumen los componentes existentes.
  * ════════════════════════════════════════════════════════════════════════ */
 
@@ -215,9 +109,6 @@ export interface PowerCmd {
 }
 
 export interface ShellState {
-  // ── easter egg / terminal ──
-  terminalOpen: boolean;
-  openTerminal(): void;
   // ── efectos visibles por el footer / chasis / boot ──
   scopeOverride: { wave: Waveform; ping: number } | null;
   powerCmd: PowerCmd | null;
@@ -239,8 +130,6 @@ export interface ShellState {
 }
 
 const NOOP: ShellState = {
-  terminalOpen: false,
-  openTerminal: () => {},
   scopeOverride: null,
   powerCmd: null,
   bootReplay: null,
@@ -274,7 +163,6 @@ const SILVERHAND_LINE: BootLine = {
 
 export function ShellProvider({ children }: { children: ComponentChildren }) {
   const reduced = useReducedMotion();
-  const [terminalOpen, setTerminalOpen] = useState(false);
   const [scopeOverride, setScopeOverride] = useState<{ wave: Waveform; ping: number } | null>(null);
   const [powerCmd, setPowerCmd] = useState<PowerCmd | null>(null);
   const [bootReplay, setBootReplay] = useState<{ token: number; extraLines: BootLine[] } | null>(
@@ -310,7 +198,6 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       return;
     }
     const t0 = window.setTimeout(() => {
-      setTerminalOpen(false);
       setMatrixActive(true);
       pressPower(false);
     }, 700);
@@ -352,14 +239,8 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
 
   const os = useOsRuntime(hostFx);
 
-  const openTerminal = useCallback(() => setTerminalOpen(true), []);
-  const closeTerminal = useCallback(() => setTerminalOpen(false), []);
-  const onTerminalSubmit = useCallback((input: string) => void os.dispatch(input), [os]);
-
   const value = useMemo<ShellState>(
     () => ({
-      terminalOpen,
-      openTerminal,
       scopeOverride,
       powerCmd,
       bootReplay,
@@ -374,19 +255,13 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       tags: os.tags,
       rev: os.rev,
     }),
-    [terminalOpen, openTerminal, scopeOverride, powerCmd, bootReplay, matrixActive, os],
+    [scopeOverride, powerCmd, bootReplay, matrixActive, os],
   );
 
   return (
     <ShellContext.Provider value={value}>
       {children}
       <MatrixRain active={matrixActive} />
-      <MikoshiTerminal
-        open={terminalOpen}
-        onClose={closeTerminal}
-        lines={os.consoleLines}
-        onSubmit={onTerminalSubmit}
-      />
     </ShellContext.Provider>
   );
 }

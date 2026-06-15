@@ -1,0 +1,130 @@
+/* Console.module.css — la consola TTY inline del footer del CRT.
+ * Reusa el lenguaje visual de ConsoleStatusBar (pill + repl + scope) y añade el
+ * scrollback de salida encima del prompt. Todo con tokens --mks-*. */
+
+.console {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--mks-accent-line);
+  background: var(--mks-bg-overlay-bottom);
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-md);
+}
+
+/* ── scrollback de salida ──────────────────────────────────────────── */
+.scroll {
+  max-height: 28vh;
+  overflow-y: auto;
+  padding: var(--mks-space-2) var(--mks-space-3);
+  border-bottom: 1px solid var(--mks-border);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  color: var(--mks-text);
+  background: var(--mks-bg-overlay);
+  scrollbar-width: thin;
+}
+
+.line {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.45;
+}
+
+.linePrompt {
+  color: var(--mks-accent);
+}
+
+.in {
+  color: var(--mks-text-muted);
+}
+.err {
+  color: var(--mks-danger);
+}
+.sys {
+  color: var(--mks-secondary);
+}
+
+/* ── barra del prompt ──────────────────────────────────────────────── */
+.bar {
+  display: flex;
+  align-items: stretch;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--mks-space-3);
+  font-size: var(--mks-text-sm);
+  font-weight: 600;
+  letter-spacing: var(--mks-tracking-wide);
+  color: var(--mks-bg);
+  background: var(--mks-accent);
+  white-space: nowrap;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.repl {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--mks-space-2);
+  min-width: 0;
+  padding: var(--mks-space-2) var(--mks-space-3);
+}
+
+.prompt {
+  color: var(--mks-accent);
+  flex: none;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--mks-text);
+  font-family: inherit;
+  font-size: inherit;
+  caret-color: var(--mks-accent);
+}
+
+.input::placeholder {
+  color: var(--mks-text-muted);
+  opacity: 0.6;
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  gap: var(--mks-space-3);
+  padding: 0 var(--mks-space-3);
+  border-left: 1px solid var(--mks-border);
+}
+
+.hints {
+  font-size: var(--mks-text-2xs);
+  color: var(--mks-text-muted);
+  white-space: nowrap;
+}
+
+.scope {
+  width: 120px;
+  height: 26px;
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .hints {
+    display: none;
+  }
+  .scope {
+    display: none;
+  }
+  .input::placeholder {
+    content: "";
+  }
+}

@@ -1013,6 +1013,12 @@
 /* ───────── easter egg: afford de la shell en el footer ─────────
    "$_" clickable (glifo + caret de bloque parpadeante) que abre el
    overlay-terminal. Tap target amplio (padding) y feedback de hover. */
+.shellAffordRow {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--mks-space-2) var(--mks-space-1) 0;
+  opacity: 0.7;
+}
 .shellAfford {
   appearance: none;
   background: transparent;

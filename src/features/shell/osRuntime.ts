@@ -7,7 +7,7 @@
 // la UI. 🔒 Fat-client: sólo lee api.ts; nunca escribe a ningún sitio.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { api, type LinkItem, type Tag } from "../../lib/api";
-import { readUrlState } from "../../lib/urlState";
+import { readUrlState, writeUrlState } from "../../lib/urlState";
 import type { CmdCtx, ConsoleLine, HostEffects, Session, ViewIntent, Vfs } from "./types";
 import { COMMANDS } from "./commands";
 import { runPipeline } from "./kernel";
@@ -60,10 +60,27 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
   fxRef.current = fx;
 
   const bump = useCallback(() => setRev((r) => r + 1), []);
+  // Última vista fijada en el pipeline en curso (para sincronizar la URL al
+  // terminar, sin esperar al re-render de setViewIntent).
+  const lastIntentRef = useRef<ViewIntent | null>(null);
+
+  // Escribe la URL desde la vista (deep-linking). La ficha empuja una entrada
+  // de historial (para que "atrás" del navegador vuelva al índice).
+  const syncUrl = useCallback((intent: ViewIntent | null) => {
+    if (typeof window === "undefined" || !intent) return;
+    if (intent.view === "article") {
+      const target = `?link=${encodeURIComponent(intent.link.id)}`;
+      if (window.location.search !== target) {
+        window.history.pushState({ view: "article" }, "", target);
+      }
+    } else {
+      writeUrlState({ q: "", tag: intent.tag, page: intent.page });
+    }
+  }, []);
 
   // Corre una línea por el kernel. Estable (usa refs), no depende de props.
   const runInput = useCallback(
-    async (input: string, echo: boolean): Promise<void> => {
+    async (input: string, echo: boolean, sync = true): Promise<void> => {
       const trimmed = input.trim();
       const vfs = vfsRef.current;
       const session = sessionRef.current;
@@ -80,6 +97,7 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
         fx: fxRef.current,
         session,
         display: (intent) => {
+          lastIntentRef.current = intent;
           setViewIntent(intent);
           bump();
         },
@@ -89,14 +107,31 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
         clearScreen: () => setConsoleLines([]),
       };
       await runPipeline(trimmed, ctx, COMMANDS);
+      if (sync) syncUrl(lastIntentRef.current);
     },
-    [bump],
+    [bump, syncUrl],
   );
 
   const dispatch = useCallback(
     (input: string, opts?: { echo?: boolean }) => runInput(input, opts?.echo ?? true),
     [runInput],
   );
+
+  // Botón atrás/adelante del navegador: la URL es la fuente de verdad. Reproduce
+  // la orden equivalente SIN volver a escribir la URL (evita el bucle).
+  useEffect(() => {
+    const onPop = () => {
+      if (!vfsRef.current) return;
+      const url = readUrlState();
+      const session = sessionRef.current;
+      session.page = url.page;
+      if (url.link) void runInput(`article-loader ${url.link} | display`, false, false);
+      else if (url.tag) void runInput(`filter --tag "${url.tag}" | display`, false, false);
+      else void runInput("article-index | display", false, false);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [runInput]);
 
   const clearConsole = useCallback(() => setConsoleLines([]), []);
 
@@ -117,15 +152,15 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
         const session = sessionRef.current;
         session.page = url.page;
         if (url.link) {
-          await runInput(`article-loader ${url.link} | display`, false);
+          await runInput(`article-loader ${url.link} | display`, false, false);
         } else if (url.tag) {
-          await runInput(`filter --tag ${url.tag} | display`, false);
+          await runInput(`filter --tag "${url.tag}" | display`, false, false);
           if (url.page > 0) {
             session.page = url.page;
-            await runInput("back", false);
+            await runInput("back", false, false);
           }
         } else {
-          await runInput("article-index | display", false);
+          await runInput("article-index | display", false, false);
         }
       } catch (e: unknown) {
         if (alive) setError(String(e));
