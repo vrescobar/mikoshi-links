@@ -28,6 +28,10 @@ export interface OsRuntime {
   /** Ejecuta una línea de órdenes. `echo` la imprime como entrada (def. true). */
   dispatch(input: string, opts?: { echo?: boolean }): Promise<void>;
   clearConsole(): void;
+  /** Markdown sintético de un artículo (para el mini-editor), o null. */
+  readMarkdown(id: string): string | null;
+  /** Guarda el markdown editado en el overlay (RAM) y repinta la vista. */
+  saveMarkdown(id: string, md: string): void;
   /** Nonce que sube en cada cambio del VFS/vista (para re-render defensivo). */
   rev: number;
 }
@@ -135,6 +139,24 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
 
   const clearConsole = useCallback(() => setConsoleLines([]), []);
 
+  const readMarkdown = useCallback((id: string) => vfsRef.current?.toMarkdown(id) ?? null, []);
+
+  // Guarda en el overlay (RAM) y refresca la vista actual con los datos nuevos.
+  const saveMarkdown = useCallback(
+    (id: string, md: string) => {
+      const vfs = vfsRef.current;
+      if (!vfs) return;
+      vfs.patch(id, vfs.fromMarkdown(md));
+      bump();
+      if (lastIntentRef.current?.view === "article") {
+        void runInput(`article-loader ${id} | display`, false, false);
+      } else {
+        void runInput("back", false, false);
+      }
+    },
+    [bump, runInput],
+  );
+
   // Arranque: carga el corpus, monta el VFS y pinta la vista inicial según la URL.
   useEffect(() => {
     let alive = true;
@@ -171,5 +193,17 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
     };
   }, [runInput]);
 
-  return { ready, error, corpus, tags, viewIntent, consoleLines, dispatch, clearConsole, rev };
+  return {
+    ready,
+    error,
+    corpus,
+    tags,
+    viewIntent,
+    consoleLines,
+    dispatch,
+    clearConsole,
+    readMarkdown,
+    saveMarkdown,
+    rev,
+  };
 }

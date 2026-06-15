@@ -22,6 +22,7 @@ import type { BootLine } from "../../components/fx/BootSequence";
 import type { ConsoleLine, HostEffects, ViewIntent } from "./types";
 import type { LinkItem, Tag } from "../../lib/api";
 import { useOsRuntime } from "./osRuntime";
+import { MiniEditor } from "./MiniEditor";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import styles from "./MikoshiShell.module.css";
 
@@ -169,8 +170,9 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
     null,
   );
   const [matrixActive, setMatrixActive] = useState(false);
-  // Editor (E6): id del artículo en edición, o null. La UI llega en E6.
-  const [, setEditorId] = useState<string | null>(null);
+  // Editor (E6): id del artículo en edición, o null.
+  const [editorId, setEditorId] = useState<string | null>(null);
+  const closeEditor = useCallback(() => setEditorId(null), []);
 
   const powerTok = useRef(0);
   const bootTok = useRef(0);
@@ -262,6 +264,7 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
     <ShellContext.Provider value={value}>
       {children}
       <MatrixRain active={matrixActive} />
+      <MiniEditor id={editorId} read={os.readMarkdown} save={os.saveMarkdown} onClose={closeEditor} />
     </ShellContext.Provider>
   );
 }
