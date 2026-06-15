@@ -19,6 +19,12 @@ export type ViewIntent =
   | { view: "index"; links: LinkItem[]; page: number; tag: string | null }
   | { view: "article"; link: LinkItem };
 
+/** Una línea del scrollback de la consola inferior. */
+export interface ConsoleLine {
+  kind: "in" | "out" | "err" | "sys";
+  text: string;
+}
+
 /** Las acciones del "mundo real" que una orden puede disparar. Las implementa el
  *  ShellProvider; en tests se pasan stubs. Mantiene el kernel desacoplado de UI. */
 export interface HostEffects {

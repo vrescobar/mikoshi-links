@@ -76,7 +76,7 @@ export function NetFeed() {
 
   // Easter egg: el prompt "$" del footer (o la tecla `) abre la micro-shell, y
   // si la orden `scope` fijó una figura, el osciloscopio del footer la respeta.
-  const { openTerminal, scopeOverride } = useShell();
+  const { openTerminal, scopeOverride, viewIntent } = useShell();
   useKeyboardShortcut("`", openTerminal, { skipWhenTyping: true });
 
   const [allLinks, setAllLinks] = useState<LinkItem[]>([]);
@@ -129,6 +129,21 @@ export function NetFeed() {
       alive = false;
     };
   }, []);
+
+  // PUENTE shell→GUI (E2): cuando una orden de la shell fija un `display`
+  // (article-index|display, filter…|display, open…), reflejamos esa vista en el
+  // estado del feed. Es el primer cable del modelo "la shell ES la web"; la
+  // unificación total de los handlers llega en E4.
+  useEffect(() => {
+    if (!viewIntent) return;
+    if (viewIntent.view === "article") {
+      setSelectedId(viewIntent.link.id);
+    } else {
+      setSelectedId(null);
+      setActiveTag(viewIntent.tag);
+      setPage(viewIntent.page);
+    }
+  }, [viewIntent]);
 
   const neon = useMemo(() => rollNeon(BRAND), []);
 
