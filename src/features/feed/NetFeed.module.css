@@ -537,7 +537,7 @@
   border-color: var(--mks-accent-line);
 }
 
-/* permalink por enlace (copia la URL ?link=…) */
+/* permalink por enlace (copia la URL ?feed=…) */
 .permalink {
   font-family: var(--mks-font-mono);
   font-size: var(--mks-text-2xs);
@@ -563,7 +563,7 @@
   box-shadow: inset 3px 0 0 var(--mks-accent);
 }
 
-/* destello al aterrizar en un permalink (?link=…) */
+/* destello al aterrizar en un permalink (?feed=…) */
 .rowHighlight {
   animation: row-flash 2.8s var(--mks-ease) both;
 }

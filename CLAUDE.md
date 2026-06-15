@@ -87,7 +87,10 @@ muerta) y **cada interacción es un comando**. Arquitectura, toda en
 
 - `types.ts` — Stream tipado, ViewIntent, Command, CmdCtx, Session, Vfs, HostEffects.
 - `vfs.ts` — filesystem virtual montado desde `api.allLinks` con **overlay de
-  mutación EN RAM** (`rm`/`patch`); `/feed/<día>/<id>.{json,md}`, `/etc/*`, `/home/*`.
+  mutación EN RAM** (`rm`/`patch`); ficheros con **nombre legible** (slug del
+  título, no UUID): `/feed/<día>/<slug>.{md,json}`, más `/feed/README` y
+  `/feed/all.md`, `/etc/*`, `/home/*`. `pathOf(id)` da la ruta canónica y es la
+  que la URL refleja como `?feed=<día>/<slug>.md` (correspondencia URL↔fichero).
 - `kernel.ts` — tokenizer (comillas + `|`), parser de flags y ejecutor de pipelines.
 - `commands.ts` — registro de órdenes (añadir una = una entrada aquí).
 - `osRuntime.ts` — `useOsRuntime`: carga corpus, `dispatch(cmd)`, viewIntent,

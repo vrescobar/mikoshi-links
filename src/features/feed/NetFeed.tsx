@@ -20,7 +20,6 @@ import { Favicon } from "../../components/Favicon";
 import { useShell } from "../shell/MikoshiShell";
 import { Console } from "../shell/Console";
 import { BootScreen } from "../shell/BootScreen";
-import { linkPermalink } from "../../lib/urlState";
 import styles from "./NetFeed.module.css";
 
 const BRAND = "Netfeed Salmorejo";
@@ -185,7 +184,8 @@ export function NetFeed() {
   }, [detail, dispatch]);
   const copyPermalink = useCallback(
     (id: string) => {
-      dispatch(`xclip "${linkPermalink(id)}"`);
+      // El comando `link` resuelve la ruta del VFS y copia el permalink ?feed=…
+      dispatch(`link ${id}`);
       setCopiedId(id);
       setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1400);
     },

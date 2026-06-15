@@ -1,7 +1,8 @@
 // vfs.ts — el filesystem virtual de NetFeed.
 //
 // Se monta en cada arranque desde el corpus de la REST API (api.allLinks). Cada
-// enlace es un fichero bajo /feed/<día>/<id>.json (y su gemelo .md sintético).
+// enlace es un fichero bajo /feed/<día>/<slug>.md (slug = título legible) con su
+// gemelo .json en crudo; el mismo <slug> alimenta el ?feed= de la URL.
 // Las mutaciones (rm, patch desde el editor) viven en un OVERLAY EN MEMORIA: no
 // tocan el servidor, ni la BD, ni localStorage. F5 reconstruye el VFS prístino.
 //
@@ -21,6 +22,20 @@ export function normalizePath(path: string): string {
   const collapsed = `/${path}`.replace(/\/+/g, "/");
   if (collapsed.length > 1 && collapsed.endsWith("/")) return collapsed.slice(0, -1);
   return collapsed;
+}
+
+/** Convierte un título en un nombre de fichero legible (kebab, sin acentos).
+ *  Determinista: el mismo título da siempre el mismo slug. */
+export function slugify(title: string): string {
+  const s = title
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // quita diacríticos
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50)
+    .replace(/-+$/g, "");
+  return s || "sin-titulo";
 }
 
 /** Une el cwd con un argumento (ruta absoluta o relativa). Resuelve `.`/`..`. */
@@ -96,27 +111,102 @@ export function createVfs(corpus: LinkItem[]): Vfs {
     return withPatch(base);
   };
 
-  // día → ids (en orden del corpus), recalculado contra borrados al vuelo.
-  const daysIndex = (): Map<string, string[]> => {
-    const m = new Map<string, string[]>();
+  // Tablas de nombres legibles (slugs) derivadas del corpus VIVO (con overlay).
+  // Cada artículo es /feed/<día>/<slug>.md, donde slug = título kebab-case. Si
+  // dos títulos del mismo día colisionan, se desambigua con -2, -3… Se cachean y
+  // se invalidan en rm/patch/reset (un título editado cambia su slug).
+  interface SlugTables {
+    childrenByDay: Map<string, string[]>; // día → ["<slug>.md", …] (orden corpus)
+    pathToId: Map<string, string>; // /feed/<día>/<slug>.{md,json} → id
+    slugToId: Map<string, string>; // <slug> (sin extensión) → id (primer match)
+    idToPath: Map<string, string>; // id → /feed/<día>/<slug>.md
+  }
+  let tables: SlugTables | null = null;
+  const invalidate = (): void => {
+    tables = null;
+  };
+  const buildTables = (): SlugTables => {
+    const childrenByDay = new Map<string, string[]>();
+    const pathToId = new Map<string, string>();
+    const slugToId = new Map<string, string>();
+    const idToPath = new Map<string, string>();
+    const byDay = new Map<string, LinkItem[]>();
     for (const l of corpus) {
       if (isRemoved(l.id)) continue;
-      const arr = m.get(l.day) ?? [];
-      arr.push(l.id);
-      m.set(l.day, arr);
+      const arr = byDay.get(l.day) ?? [];
+      arr.push(withPatch(l));
+      byDay.set(l.day, arr);
     }
-    return m;
+    for (const [day, links] of byDay) {
+      const used = new Map<string, number>();
+      const children: string[] = [];
+      for (const link of links) {
+        const baseSlug = slugify(link.title);
+        const n = (used.get(baseSlug) ?? 0) + 1;
+        used.set(baseSlug, n);
+        const slug = n > 1 ? `${baseSlug}-${n}` : baseSlug;
+        const dir = `/feed/${day}`;
+        children.push(`${slug}.md`);
+        pathToId.set(`${dir}/${slug}.md`, link.id);
+        pathToId.set(`${dir}/${slug}.json`, link.id);
+        if (!slugToId.has(slug)) slugToId.set(slug, link.id);
+        idToPath.set(link.id, `${dir}/${slug}.md`);
+      }
+      childrenByDay.set(day, children);
+    }
+    return { childrenByDay, pathToId, slugToId, idToPath };
   };
+  const getTables = (): SlugTables => (tables ??= buildTables());
 
   const resolveId = (idOrPath: string): string | null => {
     if (byId.has(idOrPath)) return idOrPath;
+    const t = getTables();
     const norm = normalizePath(idOrPath);
-    const m = norm.match(/^\/feed\/[^/]+\/(.+?)(?:\.json|\.md)?$/);
-    if (m && m[1] && byId.has(m[1])) return m[1];
-    // último segmento sin extensión
-    const base = norm.split("/").pop() ?? "";
-    const stripped = base.replace(/\.(json|md)$/, "");
-    return byId.has(stripped) ? stripped : null;
+    // ruta absoluta del VFS, o feed-relativa (sin "/feed" delante, como el ?feed=).
+    const direct = t.pathToId.get(norm) ?? t.pathToId.get(normalizePath(`/feed/${idOrPath}`));
+    if (direct) return direct;
+    // último segmento como slug (con o sin extensión).
+    const base = norm.split("/").pop() ?? idOrPath;
+    const stripped = base.replace(/\.(json|md)$/i, "");
+    const bySlug = t.slugToId.get(stripped);
+    if (bySlug) return bySlug;
+    // compat: un id (uuid) embebido en la ruta, o su prefijo.
+    if (byId.has(stripped)) return stripped;
+    if (/^[0-9a-f-]{6,}$/i.test(stripped)) {
+      for (const id of byId.keys()) if (id.startsWith(stripped)) return id;
+    }
+    return null;
+  };
+
+  const pathOf = (id: string): string | null => getTables().idToPath.get(id) ?? null;
+
+  // README generado de /feed: la chuleta de navegación para quien lo descubre.
+  const feedReadme = (): string => {
+    const days = [...getTables().childrenByDay.keys()].sort().reverse();
+    const total = records().length;
+    const sample = days[0] ?? "<día>";
+    return [
+      "NetFeed — el archivo, navegable como ficheros.",
+      "",
+      `${total} enlaces en ${days.length} días. Cada día es un directorio y cada`,
+      "artículo un fichero con el título por nombre (nada de UUIDs ilegibles).",
+      "",
+      "Mirar:",
+      "  ls /feed                 los días (YYYY-MM-DD), recientes primero",
+      `  cd /feed/${sample}`,
+      "  ls                       los artículos de ese día, por título",
+      "  cat <titulo>.md          léelo (frontmatter + resumen)",
+      "  cat <titulo>.json        el mismo artículo, en crudo (JSON)",
+      "  cat /feed/all.md         índice plano de TODO el archivo (grep-eable)",
+      "",
+      "Jugar — TODO ocurre en RAM; un F5 lo restaura:",
+      "  vi <titulo>.md           edítalo (cambia el título o el resumen)",
+      "  rm <titulo>.md           bórralo de esta sesión",
+      "  grep <texto>             búscalo en todo el archivo",
+      "",
+      "La URL de la página sigue al artículo abierto:  ?feed=<día>/<titulo>.md",
+      "Nada de esto toca el servidor. Eres johnny y esta sesión es tuya.",
+    ].join("\n");
   };
 
   const linkJson = (link: LinkItem): string => JSON.stringify(link, null, 2);
@@ -177,13 +267,13 @@ export function createVfs(corpus: LinkItem[]): Vfs {
     if (norm === "/home") return ["johnny"];
     if (norm === "/home/johnny") return ["README", "history"];
     if (norm === "/feed") {
-      const days = [...daysIndex().keys()].sort().reverse();
-      return [...days, "all", "rss.xml"];
+      const days = [...getTables().childrenByDay.keys()].sort().reverse();
+      return ["README", ...days, "all.md", "rss.xml"];
     }
     const dayMatch = norm.match(/^\/feed\/([^/]+)$/);
     if (dayMatch && dayMatch[1]) {
-      const ids = daysIndex().get(dayMatch[1]);
-      if (ids) return ids.flatMap((id) => [`${id}.json`, `${id}.md`]);
+      const children = getTables().childrenByDay.get(dayMatch[1]);
+      if (children) return children;
     }
     return null;
   };
@@ -192,9 +282,10 @@ export function createVfs(corpus: LinkItem[]): Vfs {
     const norm = normalizePath(path);
     const stat = STATIC_FILES[norm];
     if (stat !== undefined) return stat;
-    if (norm === "/feed/all") {
+    if (norm === "/feed/README") return feedReadme();
+    if (norm === "/feed/all.md") {
       return records()
-        .map((l, i) => `${String(i + 1).padStart(3, "0")}  ${l.day}  ${l.id}  ${l.title}`)
+        .map((l, i) => `${String(i + 1).padStart(3, "0")}  ${l.day}  ${l.domain.padEnd(18)}  ${l.title}`)
         .join("\n");
     }
     if (norm === "/feed/rss.xml") {
@@ -217,8 +308,9 @@ export function createVfs(corpus: LinkItem[]): Vfs {
     if (id) {
       const link = get(id);
       if (!link) return null;
-      if (norm.endsWith(".md")) return toMarkdown(id);
-      return linkJson(link);
+      // .json → crudo; .md o sin extensión → markdown (el formato amable por defecto).
+      if (norm.endsWith(".json")) return linkJson(link);
+      return toMarkdown(id);
     }
     return null;
   };
@@ -269,23 +361,27 @@ export function createVfs(corpus: LinkItem[]): Vfs {
       });
     },
     resolveId,
+    pathOf,
     get,
     rm(id) {
       if (!byId.has(id)) return false;
       const cur = overlay.get(id) ?? {};
       overlay.set(id, { ...cur, removed: true });
+      invalidate();
       return true;
     },
     patch(id, fields) {
       if (!byId.has(id)) return false;
       const cur = overlay.get(id) ?? {};
       overlay.set(id, { ...cur, patch: { ...cur.patch, ...fields } });
+      invalidate();
       return true;
     },
     toMarkdown,
     fromMarkdown,
     reset() {
       overlay.clear();
+      invalidate();
     },
   };
 }

@@ -132,21 +132,34 @@ describe("paths", () => {
 /* ── VFS ──────────────────────────────────────────────────────────── */
 
 describe("vfs", () => {
-  test("lista /feed con días + all + rss", () => {
+  test("lista /feed con README + días + all.md + rss", () => {
     const { ctx } = harness();
     const ls = ctx.vfs.list("/feed");
+    expect(ls).toContain("README");
     expect(ls).toContain("2026-06-10");
-    expect(ls).toContain("all");
+    expect(ls).toContain("all.md");
     expect(ls).toContain("rss.xml");
+  });
+  test("un día lista artículos por slug del título (no UUID)", () => {
+    const { ctx } = harness();
+    expect(ctx.vfs.list("/feed/2026-06-10")).toEqual(["rust-async.md"]);
+  });
+  test("pathOf da la ruta canónica /feed/<día>/<slug>.md", () => {
+    const { ctx } = harness();
+    expect(ctx.vfs.pathOf("a1")).toBe("/feed/2026-06-10/rust-async.md");
   });
   test("lee un fichero estático", () => {
     const { ctx } = harness();
     expect(ctx.vfs.read("/etc/motd")?.[0]).toContain("Netfeed");
   });
-  test("resuelve id desde ruta .json", () => {
+  test("resuelve id desde id, slug y rutas (absoluta / feed-relativa)", () => {
     const { ctx } = harness();
-    expect(ctx.vfs.resolveId("/feed/2026-06-10/a1.json")).toBe("a1");
-    expect(ctx.vfs.resolveId("a1")).toBe("a1");
+    expect(ctx.vfs.resolveId("a1")).toBe("a1"); // id crudo
+    expect(ctx.vfs.resolveId("rust-async")).toBe("a1"); // slug suelto
+    expect(ctx.vfs.resolveId("rust-async.md")).toBe("a1"); // slug con extensión
+    expect(ctx.vfs.resolveId("/feed/2026-06-10/rust-async.json")).toBe("a1"); // ruta absoluta
+    expect(ctx.vfs.resolveId("2026-06-10/rust-async.md")).toBe("a1"); // feed-relativa (?feed=)
+    expect(ctx.vfs.resolveId("/feed/2026-06-10/a1.json")).toBe("a1"); // compat: id en la ruta
     expect(ctx.vfs.resolveId("nope")).toBeNull();
   });
   test("rm excluye del corpus vivo y F5 (reset) lo restaura", () => {
@@ -284,7 +297,7 @@ describe("filesystem por comandos", () => {
     await run(h, "cd /feed/2026-06-10");
     expect(h.ctx.session.cwd).toBe("/feed/2026-06-10");
     await run(h, "ls");
-    expect(h.prints.join("\n")).toContain("a1.json");
+    expect(h.prints.join("\n")).toContain("rust-async.md");
     await run(h, "cd ..");
     expect(h.ctx.session.cwd).toBe("/feed");
   });

@@ -399,10 +399,10 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "link",
-    summary: "copia el permalink de un artículo",
+    summary: "copia el permalink (?feed=…) de un artículo",
     run: (args, _stdin, ctx) => {
       const link = resolveOrThrow(ctx, parseArgs(args).positionals[0], "link");
-      const url = linkPermalink(link.id);
+      const url = linkPermalink(ctx.vfs.pathOf(link.id) ?? link.id);
       const ok = ctx.fx.copyToClipboard(url);
       ctx.print([ok ? `copiado: ${url}` : url]);
     },

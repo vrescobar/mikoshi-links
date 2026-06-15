@@ -7,7 +7,7 @@
 // la UI. 🔒 Fat-client: sólo lee api.ts; nunca escribe a ningún sitio.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { api, type LinkItem, type Tag } from "../../lib/api";
-import { readUrlState, writeUrlState } from "../../lib/urlState";
+import { readUrlState, writeUrlState, feedQuery } from "../../lib/urlState";
 import type { CmdCtx, ConsoleLine, HostEffects, Session, ViewIntent, Vfs } from "./types";
 import { COMMANDS } from "./commands";
 import { runPipeline } from "./kernel";
@@ -85,7 +85,9 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
   const syncUrl = useCallback((intent: ViewIntent | null) => {
     if (typeof window === "undefined" || !intent) return;
     if (intent.view === "article") {
-      const target = `?link=${encodeURIComponent(intent.link.id)}`;
+      // La URL corresponde al fichero del VFS que se carga: ?feed=<día>/<slug>.md.
+      const path = vfsRef.current?.pathOf(intent.link.id);
+      const target = path ? feedQuery(path) : `?feed=${encodeURIComponent(intent.link.id)}`;
       if (window.location.search !== target) {
         window.history.pushState({ view: "article" }, "", target);
       }
@@ -145,7 +147,7 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
       const url = readUrlState();
       const session = sessionRef.current;
       session.page = url.page;
-      if (url.link) void runInput(`article-loader ${url.link} | display`, false, false);
+      if (url.feed) void runInput(`article-loader "${url.feed}" | display`, false, false);
       else if (url.tag) void runInput(`filter --tag "${url.tag}" | display`, false, false);
       else void runInput("article-index | display", false, false);
     };
@@ -189,8 +191,8 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
         const url = readUrlState();
         const session = sessionRef.current;
         session.page = url.page;
-        if (url.link) {
-          await runInput(`article-loader ${url.link} | display`, false, false);
+        if (url.feed) {
+          await runInput(`article-loader "${url.feed}" | display`, false, false);
         } else if (url.tag) {
           await runInput(`filter --tag "${url.tag}" | display`, false, false);
           if (url.page > 0) {
