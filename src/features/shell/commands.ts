@@ -150,12 +150,16 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "cd",
-    summary: "cambia de directorio",
+    summary: "cambia de directorio (cd, cd .., cd /feed/<día>)",
     run: (args, _stdin, ctx) => {
-      const target = parseArgs(args).positionals[0] ?? "/home/johnny";
+      let target = parseArgs(args).positionals[0] ?? "~";
+      // ~ y ~/sub → home; cd sin args → home.
+      if (target === "~") target = "/home/johnny";
+      else if (target.startsWith("~/")) target = `/home/johnny/${target.slice(2)}`;
       const abs = resolvePath(ctx.session.cwd, target);
       const st = ctx.vfs.stat(abs);
-      if (!st || st.type !== "dir") throw new Error(`${target}: No es un directorio`);
+      if (!st) throw new Error(`${target}: No existe el fichero o el directorio`);
+      if (st.type !== "dir") throw new Error(`${target}: No es un directorio`);
       ctx.session.cwd = abs;
     },
   },

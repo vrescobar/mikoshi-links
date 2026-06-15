@@ -279,6 +279,36 @@ describe("filesystem por comandos", () => {
     await run(h, "tree /");
     expect(h.prints.join("\n")).toContain("etc");
   });
+  test("cd entra en un día y cd .. sube", async () => {
+    const h = harness();
+    await run(h, "cd /feed/2026-06-10");
+    expect(h.ctx.session.cwd).toBe("/feed/2026-06-10");
+    await run(h, "ls");
+    expect(h.prints.join("\n")).toContain("a1.json");
+    await run(h, "cd ..");
+    expect(h.ctx.session.cwd).toBe("/feed");
+  });
+  test("cd a un fichero da 'No es un directorio'", async () => {
+    const h = harness();
+    await run(h, "cd /etc/motd");
+    expect(h.prints.join("\n")).toContain("No es un directorio");
+    expect(h.ctx.session.cwd).toBe("/home/johnny");
+  });
+  test("cd a ruta inexistente da 'No existe'", async () => {
+    const h = harness();
+    await run(h, "cd /nope");
+    expect(h.prints.join("\n")).toContain("No existe");
+  });
+  test("cd y cd ~ vuelven al home", async () => {
+    const h = harness();
+    await run(h, "cd /");
+    expect(h.ctx.session.cwd).toBe("/");
+    await run(h, "cd");
+    expect(h.ctx.session.cwd).toBe("/home/johnny");
+    await run(h, "cd /etc");
+    await run(h, "cd ~");
+    expect(h.ctx.session.cwd).toBe("/home/johnny");
+  });
 });
 
 describe("transformaciones de stream", () => {

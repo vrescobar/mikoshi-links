@@ -76,6 +76,9 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
   // Última vista fijada en el pipeline en curso (para sincronizar la URL al
   // terminar, sin esperar al re-render de setViewIntent).
   const lastIntentRef = useRef<ViewIntent | null>(null);
+  // Cola de órdenes tecleadas ANTES de montar el VFS (durante el boot): se
+  // ejecutan en orden al estar listo, en vez de descartarse.
+  const pendingRef = useRef<string[]>([]);
 
   // Escribe la URL desde la vista (deep-linking). La ficha empuja una entrada
   // de historial (para que "atrás" del navegador vuelva al índice).
@@ -104,7 +107,8 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
         session.history.push(trimmed);
       }
       if (!vfs) {
-        setConsoleLines((l) => [...l, { kind: "err", text: "salmorejo: el sistema aún arranca…" }]);
+        // El sistema aún arranca: encola (se ejecuta al montar) en vez de perderla.
+        if (trimmed) pendingRef.current.push(trimmed);
         return;
       }
       const ctx: CmdCtx = {
@@ -195,6 +199,13 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
           }
         } else {
           await runInput("article-index | display", false, false);
+        }
+        // Ejecuta lo que el usuario tecleó durante el arranque (en orden).
+        const queued = pendingRef.current;
+        pendingRef.current = [];
+        for (const cmd of queued) {
+          if (!alive) break;
+          await runInput(cmd, false);
         }
       } catch (e: unknown) {
         if (alive) setError(String(e));
