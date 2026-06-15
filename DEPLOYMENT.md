@@ -21,7 +21,10 @@ mikoshi (Jetson) ──HTTPS Bearer─▶ /api/admin/*               SQLite ~/mi
 - **Autónomo**: el proceso remoto no hace llamadas salientes, no tiene usuarios, sólo escucha.
 - **Un solo proceso Bun** (`bun server/index.ts`) sirve la **SPA compilada** (`dist/`) y la
   **API** en el mismo puerto. Estado en SQLite propio.
-- **Lectura** (`GET /api/*`) pública; **escritura** (`/api/admin/*`) sólo con Bearer + TLS.
+- **Lectura** (`GET /api/*`) pública; **escritura** (`/api/admin/*`) sólo con Bearer (timing-safe,
+  rate-limited) + TLS. La app emite cabeceras de hardening (CSP/HSTS/`X-Frame-Options`/`nosniff`).
+  Defensa en profundidad opcional: allowlist de IP del Jetson para `/api/admin/*` en el proxy
+  (ver [`deploy/HANDOFF-luis.md`](deploy/HANDOFF-luis.md), paso 4).
 - Sin contenedores en el lado de la app (la cuenta del host no tiene acceso a Docker). Lo
   mantiene vivo `systemd --user`. El TLS lo termina el proxy (NPM), no la app.
 
@@ -175,6 +178,22 @@ curl -s   https://links.example.com/api/health  # {"ok":true}
 curl -s -o/dev/null -w '%{http_code}\n' https://links.example.com/api/admin/tags  # 401 sin Bearer
 # desde mikoshi: invocar el skill post_link → 201 → recargar la web y ver la noticia
 ```
+
+### Auditoría de exposición/seguridad
+Suite e2e read-only que verifica que el deploy no expone de más (admin protegido, whitelist de
+campos públicos sin `url_canon`, RSS limpio, sin fugas en cabeceras/cuerpos, sin servir
+`.env`/`.git`/`*.sqlite`, y cabeceras de hardening). **No usa la admin key** (sólo caminos de
+rechazo):
+
+```bash
+# Contra el deploy real (read-only):
+MIKOSHI_LINKS_E2E_URL=https://links.example.com bun run test:e2e
+# Contra un server local en modo producción (BD temporal, no toca prod):
+bun run test:e2e:local
+```
+
+El lado mikoshi tiene además un test de contrato (`mikoshi/skills/links/lib.test.ts`) que asegura
+que el `POST` sólo lleva `{title,url,day,summary,tags}` — ni thumbnails, ni `og_json`, ni secretos.
 
 ## Operación (en el host)
 ```bash

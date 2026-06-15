@@ -16,18 +16,24 @@ import { listTags, createTag, getTagByLabel } from "../../persistence/tagsRepo";
 import { createLink, updateLink, deleteLink } from "../../persistence/linksRepo";
 import { validateJson } from "../validate";
 import { createTagSchema, createLinkSchema, updateLinkSchema } from "../schemas";
+import { safeEqual, rateLimit } from "../security";
 
 export function registerAdminRoutes(app: Hono, db: Db, adminKey?: string): void {
+  // Rate-limit por IP ANTES del guard Bearer: frena la fuerza bruta del token
+  // (los intentos fallidos también cuentan). Por proceso/in-memory; basta con un
+  // único proceso Bun en producción.
+  app.use("/api/admin/*", rateLimit({ windowMs: 60_000, max: 20 }));
+
   // Guard de autenticación: todo /api/admin/* exige `Authorization: Bearer <key>`.
   // Sin admin key configurada, la superficie se desactiva (503) en vez de quedar
-  // abierta — fail-closed.
+  // abierta — fail-closed. La comparación es timing-safe (no filtra por timing).
   app.use("/api/admin/*", async (c, next) => {
     if (!adminKey) {
       return c.json({ error: "admin API deshabilitada (falta MIKOSHI_LINKS_ADMIN_KEY)" }, 503);
     }
     const header = c.req.header("authorization") ?? "";
     const token = header.replace(/^Bearer\s+/i, "");
-    if (token !== adminKey) {
+    if (!safeEqual(token, adminKey)) {
       return c.json({ error: "unauthorized" }, 401);
     }
     await next();

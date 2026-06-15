@@ -89,6 +89,26 @@ cambio **explícito** de esquema + payload, no algo que el sync vaya a traer sol
 Guard fail-closed: sin admin key configurada, `/api/admin/*` responde `503`;
 Bearer incorrecto → `401`.
 
+## Modelo de seguridad / exposición
+
+- **Cabeceras de hardening** en toda respuesta (`server/src/http/app.ts`,
+  `secureHeaders`): CSP (`frame-ancestors 'none'`, `object-src 'none'`), HSTS,
+  `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`; sin
+  `X-Powered-By`.
+- **Admin** (`server/src/http/routes/admin.ts` + `security.ts`): comparación de la
+  key **timing-safe** (`safeEqual`) y **rate-limit** por IP (20/min) montado antes
+  del guard (frena la fuerza bruta). Sigue siendo alcanzable por internet (mikoshi
+  escribe desde el Jetson); defensa en profundidad opcional = allowlist de IP en el
+  proxy (ver `deploy/HANDOFF-luis.md`).
+- **Sólo texto/metadatos**: los endpoints públicos exponen exactamente los campos de
+  `LinkWithTags`/`Tag`; **`url_canon` (de-dup interno) nunca se serializa**, ni
+  thumbnails/binarios (no existen aquí — ver nota del modelo de datos arriba).
+- **Rutas API desconocidas** → `404` JSON (no caen al `index.html` del SPA).
+- **Auditoría**: suite e2e read-only `server/tests/e2e-security.test.ts` (gated por
+  `MIKOSHI_LINKS_E2E_URL`; `bun run test:e2e[:local]`) que verifica todo lo anterior
+  contra el deploy real o un server local en modo producción. Unit del hardening en
+  `server/tests/security.test.ts`.
+
 ## Skill bundleado (`mikoshi/skills/links/`)
 
 Es el contrato de la plataforma: `mikoshi-extension.yaml` lo declara, y

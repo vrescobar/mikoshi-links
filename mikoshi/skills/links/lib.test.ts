@@ -141,3 +141,64 @@ describe("post_link", () => {
     expect(calls).toHaveLength(0); // no se llegó a llamar a la API
   });
 });
+
+// Contrato de EXPOSICIÓN: el body que sale hacia mikoshi-links no debe contener
+// más que {title,url,day,summary,tags}. Aunque el LLM (o un parse) inyecte campos
+// extra —thumbnails base64, og_json, ids de WhatsApp, secretos— se descartan en
+// el origen. El único credential que cruza es el Bearer, y SÓLO en la cabecera.
+const ALLOWED_BODY_KEYS = new Set(["title", "url", "day", "summary", "tags"]);
+
+describe("post_link — contrato de exposición", () => {
+  it("descarta cualquier campo fuera de {title,url,day,summary,tags}", async () => {
+    const { calls } = mockFetch({ link: { title: "t", url: "https://x.test", domain: "x.test", day: "2026-06-14", summary: null, tags: [] } }, 201);
+    await runLinks(
+      {
+        tool: "post_link",
+        input: {
+          title: "Una noticia",
+          url: "https://x.test/articulo",
+          day: "2026-06-14",
+          summary: "resumen",
+          tags: [{ label: "AI" }],
+          // Basura que NUNCA debe viajar:
+          jpegThumbnail: "/9j/4AAQSkZJRgABAQ...",
+          ogJson: { image: "https://x.test/og.png" },
+          chatJid: "120363224736198801@g.us",
+          messageId: "ABCD1234",
+          secret: "no-debe-salir",
+          authorization: "Bearer robado",
+          id: "internal-uuid",
+        },
+      },
+      ENV,
+    );
+    const body = calls[0]!.body as Record<string, unknown>;
+    for (const k of Object.keys(body)) {
+      expect(ALLOWED_BODY_KEYS.has(k)).toBe(true);
+    }
+    expect("jpegThumbnail" in body).toBe(false);
+    expect("ogJson" in body).toBe(false);
+    expect("chatJid" in body).toBe(false);
+    expect("secret" in body).toBe(false);
+    expect("authorization" in body).toBe(false);
+  });
+
+  it("el token va sólo en la cabecera, nunca en el body", async () => {
+    const { calls } = mockFetch({ link: { title: "t", url: "https://x.test", domain: "x.test", day: "2026-06-14", summary: null, tags: [] } }, 201);
+    await runLinks({ tool: "post_link", input: { title: "t", url: "https://x.test" } }, ENV);
+    const call = calls[0]!;
+    expect(call.headers.authorization).toBe("Bearer k3y");
+    // La key no debe aparecer serializada en el cuerpo.
+    expect(JSON.stringify(call.body)).not.toContain("k3y");
+  });
+
+  it("sin admin key no realiza NINGÚN fetch (no fuga de red)", async () => {
+    const { calls } = mockFetch({}, 200);
+    const res = await runLinks(
+      { tool: "post_link", input: { title: "t", url: "https://x.test" } },
+      { MIKOSHI_LINKS_API_URL: "http://127.0.0.1:7100" },
+    );
+    expect(res.status).toBe("failed");
+    expect(calls).toHaveLength(0);
+  });
+});

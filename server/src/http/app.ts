@@ -8,6 +8,7 @@
 // fijado, la lógica llega en la fase de implementación (ver TASKS.md).
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
+import { secureHeaders } from "hono/secure-headers";
 import type { Db } from "../../db";
 import { registerPublicRoutes } from "./routes/public";
 import { registerAdminRoutes } from "./routes/admin";
@@ -23,6 +24,35 @@ export interface AppOptions {
 export function createApp(opts: AppOptions): Hono {
   const app = new Hono();
 
+  // Cabeceras de seguridad en TODA respuesta (API, RSS y SPA). CSP conservadora
+  // para una SPA self-hosted: el bundle de Vite son ficheros propios (`'self'`);
+  // `data:` cubre imágenes inline; `'unsafe-inline'` en estilos por los estilos
+  // inyectados por los FX/CRT. HSTS asume TLS terminado en el reverse proxy.
+  // `removePoweredBy` quita la pista de framework. Nada de esto afecta al
+  // contrato (mismos cuerpos JSON/XML), sólo añade cabeceras.
+  app.use(
+    "*",
+    secureHeaders({
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        baseUri: ["'self'"],
+        imgSrc: ["'self'", "data:"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        scriptSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        formAction: ["'self'"],
+      },
+      strictTransportSecurity: "max-age=15552000; includeSubDomains",
+      xFrameOptions: "DENY",
+      xContentTypeOptions: "nosniff",
+      referrerPolicy: "no-referrer",
+      crossOriginResourcePolicy: "same-origin",
+      removePoweredBy: true,
+    }),
+  );
+
   // Liveness — el healthcheck del contrato (mikoshi-extension.yaml).
   app.get("/api/health", (c) => c.json({ ok: true }));
 
@@ -31,6 +61,11 @@ export function createApp(opts: AppOptions): Hono {
 
   // API de escritura, sólo para mikoshi (Bearer admin). Aislada bajo /api/admin.
   registerAdminRoutes(app, opts.db, opts.adminKey);
+
+  // 404 explícito para cualquier /api/* no resuelto: evita que el catch-all del
+  // SPA (abajo) devuelva index.html (200) para endpoints API inexistentes. Va
+  // DESPUÉS de las rutas concretas (toman precedencia) y ANTES del fallback SPA.
+  app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
 
   // SPA: en producción el backend sirve el dist/ compilado. Cualquier ruta no
   // /api cae al index.html (enrutado en cliente).

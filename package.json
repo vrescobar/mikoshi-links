@@ -12,7 +12,9 @@
     "preview": "vite preview",
     "seed": "bun scripts/seed.ts",
     "start": "bun server/index.ts",
-    "test": "bun test ./server ./mikoshi"
+    "test": "bun test ./server ./mikoshi",
+    "test:e2e": "bun test ./server/tests/e2e-security.test.ts",
+    "test:e2e:local": "bash scripts/e2e-local.sh"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.4.3",
