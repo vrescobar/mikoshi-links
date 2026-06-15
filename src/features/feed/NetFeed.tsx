@@ -25,6 +25,24 @@ import styles from "./NetFeed.module.css";
 const BRAND = "Netfeed Salmorejo";
 /** Tamaño de página: el feed muestra 10 enlaces por página (paginado 10 en 10). */
 const PAGE_SIZE = 10;
+/** El boot se muestra SIEMPRE la primera visita (flag en localStorage) y, después,
+ *  sólo con un 10% de probabilidad. reboot/soulkiller lo fuerzan aparte. */
+const BOOT_FLAG = "nsp:booted";
+const BOOT_REPLAY_CHANCE = 0.1;
+
+function decideInitialBoot(): boolean {
+  try {
+    const booted = localStorage.getItem(BOOT_FLAG) === "1";
+    if (!booted) {
+      localStorage.setItem(BOOT_FLAG, "1");
+      return true; // primera visita: siempre arranca con el boot
+    }
+    return Math.random() < BOOT_REPLAY_CHANCE;
+  } catch {
+    // almacenamiento no disponible: muéstralo (comportamiento de primera vez)
+    return true;
+  }
+}
 /** El osciloscopio rota de figura en CADA cambio de página (indexado por pulse). */
 const FEED_WAVES: Waveform[] = ["composite", "sine", "square", "sawtooth", "triangle", "pulse"];
 
@@ -91,7 +109,7 @@ export function NetFeed() {
   // booting = arrancando (pantalla de boot sobre el viewport). El boot SÓLO ocurre
   // al cargar la web y con reboot/soulkiller (bootReplay). `crt off` apaga el tubo
   // y `crt on` lo re-enciende DONDE ESTABA (sin re-arrancar).
-  const [booting, setBooting] = useState(true);
+  const [booting, setBooting] = useState(decideInitialBoot);
   const [extraLines, setExtraLines] = useState<BootLine[]>([]);
   const lastReplayTok = useRef(0);
   useEffect(() => {
