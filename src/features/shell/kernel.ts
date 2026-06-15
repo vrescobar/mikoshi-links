@@ -114,19 +114,6 @@ export function findCommand(registry: Command[], name: string): Command | undefi
   return registry.find((c) => c.name === name || c.aliases?.includes(name));
 }
 
-/** Render textual de un stream que llega al final sin pasar por un sink. */
-function formatTail(stream: Stream): string[] {
-  if (stream.kind === "text") return stream.lines;
-  if (stream.kind === "record") {
-    const l = stream.link;
-    return [`${l.id}  ${l.day}  ${l.title}`, `  ${l.url}`];
-  }
-  if (stream.links.length === 0) return ["// sin registros"];
-  return stream.links.map(
-    (l, i) => `${String(i + 1).padStart(3, "0")}  ${l.day}  ${l.title}`,
-  );
-}
-
 /** Ejecuta una línea completa (uno o varios comandos en pipeline). */
 export async function runPipeline(
   input: string,
@@ -153,6 +140,20 @@ export async function runPipeline(
       return;
     }
   }
-  // Cola del pipeline no consumida por un sink (p. ej. `cat`, `article-index`).
-  if (stream) ctx.print(formatTail(stream));
+  // Cola del pipeline no consumida por un sink: el stdout de DATOS es la pantalla.
+  // Un stream de registros/registro pinta el viewport (como haría `| display`);
+  // un stream de texto va a la consola (cat, echo, help…).
+  if (stream) {
+    if (stream.kind === "records") {
+      ctx.session.lastIndexRecords = stream.links;
+      const pages = Math.max(1, Math.ceil(stream.links.length / ctx.session.pageSize));
+      if (ctx.session.page >= pages) ctx.session.page = pages - 1;
+      if (ctx.session.page < 0) ctx.session.page = 0;
+      ctx.display({ view: "index", links: stream.links, page: ctx.session.page, tag: ctx.session.tag });
+    } else if (stream.kind === "record") {
+      ctx.display({ view: "article", link: stream.link });
+    } else {
+      ctx.print(stream.lines);
+    }
+  }
 }

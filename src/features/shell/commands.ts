@@ -42,11 +42,27 @@ function showIndex(ctx: CmdCtx, links: LinkItem[]): void {
   ctx.display({ view: "index", links, page: ctx.session.page, tag: ctx.session.tag });
 }
 
-function resolveOrThrow(ctx: CmdCtx, target: string | undefined, what: string): LinkItem {
-  if (!target) throw new Error(`uso: ${what} <id>`);
-  const id = ctx.vfs.resolveId(target);
-  const link = id ? ctx.vfs.get(id) : null;
-  if (!link) throw new Error(`${target}: artículo no encontrado`);
+/** ¿El argumento parece una RUTA (resoluble estrictamente) y no un id/slug? */
+function looksLikePath(arg: string): boolean {
+  return arg.startsWith("/") || arg.startsWith("~") || arg.startsWith(".") || arg.includes("/");
+}
+
+/** Resuelve el artículo de un argumento que puede ser RUTA (estricta) o id/slug
+ *  pelado (laxo, sin barras). Lanza un error claro estilo unix si no existe. */
+function resolveArticle(ctx: CmdCtx, arg: string | undefined, what: string): LinkItem {
+  if (!arg) throw new Error(`uso: ${what} <id|ruta>`);
+  let id: string | null;
+  if (looksLikePath(arg)) {
+    // Ruta: prueba primero la feed-relativa cruda (?feed=<día>/<slug>.md), luego
+    // la absoluta resuelta contra el cwd. Ambas van por idAtPath (ESTRICTO).
+    id = ctx.vfs.idAtPath(arg) ?? ctx.vfs.idAtPath(resolvePath(ctx.session.cwd, arg));
+    if (!id) throw new Error(`${arg}: No existe el fichero o el directorio`);
+  } else {
+    id = ctx.vfs.resolveId(arg);
+    if (!id) throw new Error(`${arg}: artículo no encontrado`);
+  }
+  const link = ctx.vfs.get(id);
+  if (!link) throw new Error(`${arg}: artículo no encontrado`);
   return link;
 }
 
@@ -217,7 +233,7 @@ export const COMMANDS: Command[] = [
     aliases: ["load"],
     summary: "carga un artículo como registro (article-loader <id|ruta>)",
     run: (args, _stdin, ctx) => {
-      const link = resolveOrThrow(ctx, parseArgs(args).positionals[0], "article-loader");
+      const link = resolveArticle(ctx, parseArgs(args).positionals[0], "article-loader");
       return { kind: "record", link };
     },
   },
@@ -291,10 +307,30 @@ export const COMMANDS: Command[] = [
   {
     name: "display",
     aliases: ["view"],
-    summary: "pinta el stream en el viewport (índice o ficha)",
-    run: (_args, stdin, ctx) => {
+    summary: "pinta el stream o una ruta en el viewport (índice o ficha)",
+    run: (args, stdin, ctx) => {
+      // display <ruta>: sin stdin pero con argumento → lee el nodo en cwd.
       if (!stdin) {
-        ctx.print(["display: nada que mostrar — usa una tubería (… | display)"]);
+        const { positionals } = parseArgs(args);
+        const arg = positionals[0];
+        if (arg) {
+          const abs = resolvePath(ctx.session.cwd, arg);
+          const id = ctx.vfs.idAtPath(arg) ?? ctx.vfs.idAtPath(abs);
+          if (id) {
+            const link = ctx.vfs.get(id);
+            if (link) {
+              ctx.display({ view: "article", link });
+              return;
+            }
+          }
+          const st = ctx.vfs.stat(abs);
+          if (st?.type === "dir") throw new Error(`display: ${arg}: Es un directorio`);
+          const content = ctx.vfs.read(abs);
+          if (content === null) throw new Error(`display: ${arg}: No existe el fichero o el directorio`);
+          ctx.print(content);
+          return;
+        }
+        ctx.print(["display: nada que mostrar — usa una tubería (… | display) o display <ruta>"]);
         return;
       }
       if (stdin.kind === "record") {
@@ -347,16 +383,17 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "open",
-    summary: "abre un artículo (open <id>) o el original (open --external <id>)",
+    summary: "abre un artículo (open <id|ruta>) o el original (open --external …)",
     run: (args, _stdin, ctx) => {
       const { positionals, flags } = parseArgs(args, ["external"]);
-      const link = resolveOrThrow(ctx, positionals[0], "open");
+      const link = resolveArticle(ctx, positionals[0], "open");
       if (flags.external) {
         ctx.fx.openExternal(link.url);
-        ctx.print([`abriendo ${link.url}`]);
-        return;
+        return { kind: "text", lines: [`abriendo ${link.url}`] };
       }
-      ctx.display({ view: "article", link });
+      // Emite el registro a stdout: el tail (o `| display`) pinta la ficha. Único
+      // punto de render → `open x` y `open x | display` no duplican la ficha.
+      return { kind: "record", link };
     },
   },
   {
@@ -373,7 +410,7 @@ export const COMMANDS: Command[] = [
       if (!target) throw new Error("uso: links <url|id>");
       let url = target;
       if (!/^https?:\/\//i.test(target)) {
-        const link = resolveOrThrow(ctx, target, "links");
+        const link = resolveArticle(ctx, target, "links");
         url = link.url;
       }
       ctx.fx.openExternal(url);
@@ -399,12 +436,11 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "link",
-    summary: "copia el permalink (?feed=…) de un artículo",
+    summary: "imprime el permalink (?feed=…) de un artículo (link <id> | xclip copia)",
     run: (args, _stdin, ctx) => {
-      const link = resolveOrThrow(ctx, parseArgs(args).positionals[0], "link");
+      const link = resolveArticle(ctx, parseArgs(args).positionals[0], "link");
       const url = linkPermalink(ctx.vfs.pathOf(link.id) ?? link.id);
-      const ok = ctx.fx.copyToClipboard(url);
-      ctx.print([ok ? `copiado: ${url}` : url]);
+      return { kind: "text", lines: [url] };
     },
   },
   {
@@ -412,11 +448,9 @@ export const COMMANDS: Command[] = [
     summary: "borra un artículo de ESTA sesión (en memoria; F5 lo restaura)",
     run: (args, _stdin, ctx) => {
       const { positionals } = parseArgs(args);
-      const target = positionals[0];
-      const id = target ? ctx.vfs.resolveId(target) : null;
-      if (!id) throw new Error(`${target ?? "(vacío)"}: No existe el fichero o el directorio`);
-      ctx.vfs.rm(id);
-      ctx.print([`rm: '${id}' eliminado de esta sesión — F5 lo restaura`]);
+      const link = resolveArticle(ctx, positionals[0], "rm");
+      ctx.vfs.rm(link.id);
+      ctx.print([`rm: '${link.id}' eliminado de esta sesión — F5 lo restaura`]);
       showIndex(ctx, activeRecords(ctx));
     },
   },
@@ -425,7 +459,7 @@ export const COMMANDS: Command[] = [
     aliases: ["nano", "edit", "vim"],
     summary: "edita un artículo en memoria (mini-editor táctil)",
     run: (args, _stdin, ctx) => {
-      const link = resolveOrThrow(ctx, parseArgs(args).positionals[0], "vi");
+      const link = resolveArticle(ctx, parseArgs(args).positionals[0], "vi");
       ctx.fx.openEditor(link.id);
     },
   },

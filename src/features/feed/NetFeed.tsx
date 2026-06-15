@@ -184,8 +184,8 @@ export function NetFeed() {
   }, [detail, dispatch]);
   const copyPermalink = useCallback(
     (id: string) => {
-      // El comando `link` resuelve la ruta del VFS y copia el permalink ?feed=…
-      dispatch(`link ${id}`);
+      // `link` imprime el permalink ?feed=… y `xclip` lo copia (Unix-fiel).
+      dispatch(`link ${id} | xclip`);
       setCopiedId(id);
       setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1400);
     },

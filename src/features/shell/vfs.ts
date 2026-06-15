@@ -80,11 +80,27 @@ const README = [
   "Un F5 lo restaura todo. Prueba 'soulkiller' si te atreves. — J.S.",
 ].join("\n");
 
+// Historial de bash plausible: el rastro de johnny. Es un fichero REAL (leíble),
+// no un generador acoplado a sesión — así `ls ~` y `cat ~/.bash_history` casan.
+const BASH_HISTORY = [
+  "ls /feed",
+  "cat /etc/motd",
+  "cat /etc/salmorejo.conf",
+  "cd /feed",
+  "grep rust",
+  "article-index | filter --tag tool | display",
+  "scope sine",
+  "uptime",
+  "soulkiller",
+  "clear",
+].join("\n");
+
 /** Ficheros estáticos del sistema (no derivados del corpus). */
 const STATIC_FILES: Record<string, string> = {
   "/etc/motd": MOTD,
   "/etc/salmorejo.conf": SALMOREJO_CONF,
   "/home/johnny/README": README,
+  "/home/johnny/.bash_history": BASH_HISTORY,
 };
 
 /** Construye un VFS sobre un corpus de enlaces. El corpus se asume ya ordenado
@@ -158,22 +174,32 @@ export function createVfs(corpus: LinkItem[]): Vfs {
   };
   const getTables = (): SlugTables => (tables ??= buildTables());
 
-  const resolveId = (idOrPath: string): string | null => {
-    if (byId.has(idOrPath)) return idOrPath;
+  // resolveId: SOLO id crudo, slug pelado (sin barras) o prefijo de uuid. Las
+  // RUTAS (con "/") van por idAtPath: nada de prepend mágico ni slug-en-cualquier-sitio.
+  const resolveId = (idOrSlug: string): string | null => {
+    if (idOrSlug.includes("/")) return null; // las rutas van por idAtPath
+    if (byId.has(idOrSlug)) return idOrSlug; // id crudo
     const t = getTables();
-    const norm = normalizePath(idOrPath);
-    // ruta absoluta del VFS, o feed-relativa (sin "/feed" delante, como el ?feed=).
-    const direct = t.pathToId.get(norm) ?? t.pathToId.get(normalizePath(`/feed/${idOrPath}`));
-    if (direct) return direct;
-    // último segmento como slug (con o sin extensión).
-    const base = norm.split("/").pop() ?? idOrPath;
-    const stripped = base.replace(/\.(json|md)$/i, "");
+    const stripped = idOrSlug.replace(/\.(json|md)$/i, "");
     const bySlug = t.slugToId.get(stripped);
     if (bySlug) return bySlug;
-    // compat: un id (uuid) embebido en la ruta, o su prefijo.
     if (byId.has(stripped)) return stripped;
     if (/^[0-9a-f-]{6,}$/i.test(stripped)) {
       for (const id of byId.keys()) if (id.startsWith(stripped)) return id;
+    }
+    return null;
+  };
+
+  // idAtPath: ESTRICTO. Sólo casa rutas que existen en pathToId. Acepta una ruta
+  // absoluta del VFS (/feed/<día>/<slug>.{md,json}) o —si NO empieza por "/"— la
+  // forma feed-relativa "<día>/<slug>.md" que transporta el ?feed= de la URL.
+  const idAtPath = (absPath: string): string | null => {
+    const t = getTables();
+    const norm = normalizePath(absPath);
+    const direct = t.pathToId.get(norm);
+    if (direct) return direct;
+    if (!absPath.startsWith("/")) {
+      return t.pathToId.get(normalizePath(`/feed/${absPath}`)) ?? null;
     }
     return null;
   };
@@ -265,7 +291,7 @@ export function createVfs(corpus: LinkItem[]): Vfs {
     if (norm === "/") return ["etc", "feed", "home"];
     if (norm === "/etc") return ["motd", "salmorejo.conf"];
     if (norm === "/home") return ["johnny"];
-    if (norm === "/home/johnny") return ["README", "history"];
+    if (norm === "/home/johnny") return ["README", ".bash_history"];
     if (norm === "/feed") {
       const days = [...getTables().childrenByDay.keys()].sort().reverse();
       return ["README", ...days, "all.md", "rss.xml"];
@@ -304,7 +330,7 @@ export function createVfs(corpus: LinkItem[]): Vfs {
         "</channel></rss>",
       ].join("\n");
     }
-    const id = resolveId(norm);
+    const id = idAtPath(norm);
     if (id) {
       const link = get(id);
       if (!link) return null;
@@ -361,6 +387,7 @@ export function createVfs(corpus: LinkItem[]): Vfs {
       });
     },
     resolveId,
+    idAtPath,
     pathOf,
     get,
     rm(id) {

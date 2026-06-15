@@ -101,9 +101,12 @@ export interface Vfs {
   records(): LinkItem[];
   /** Busca registros por nombre/dominio/tag. */
   find(opts: { name?: string; tag?: string }): LinkItem[];
-  /** Acepta un id crudo, un slug, o una ruta /feed/<día>/<slug>.{json,md}
-   *  (absoluta o relativa a /feed, como el ?feed= de la URL) → id, o null. */
-  resolveId(idOrPath: string): string | null;
+  /** Resuelve un id crudo, un slug PELADO (sin barras) o un prefijo de uuid → id.
+   *  NO resuelve rutas: para rutas usa `idAtPath`. Devuelve null si no casa. */
+  resolveId(idOrSlug: string): string | null;
+  /** Id del artículo en una ruta absoluta EXACTA (estricto), o null. NO usa slug
+   *  suelto. Soporta también la forma feed-relativa "<día>/<slug>.md" del ?feed=. */
+  idAtPath(absPath: string): string | null;
   /** Ruta canónica del VFS para un id: /feed/<día>/<slug>.md, o null. */
   pathOf(id: string): string | null;
   /** Un registro por id (overlay aplicado), o null. */

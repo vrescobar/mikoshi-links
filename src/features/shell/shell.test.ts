@@ -152,15 +152,23 @@ describe("vfs", () => {
     const { ctx } = harness();
     expect(ctx.vfs.read("/etc/motd")?.[0]).toContain("Netfeed");
   });
-  test("resuelve id desde id, slug y rutas (absoluta / feed-relativa)", () => {
+  test("resolveId: SOLO id crudo / slug pelado / prefijo uuid (sin barras)", () => {
     const { ctx } = harness();
     expect(ctx.vfs.resolveId("a1")).toBe("a1"); // id crudo
     expect(ctx.vfs.resolveId("rust-async")).toBe("a1"); // slug suelto
     expect(ctx.vfs.resolveId("rust-async.md")).toBe("a1"); // slug con extensión
-    expect(ctx.vfs.resolveId("/feed/2026-06-10/rust-async.json")).toBe("a1"); // ruta absoluta
-    expect(ctx.vfs.resolveId("2026-06-10/rust-async.md")).toBe("a1"); // feed-relativa (?feed=)
-    expect(ctx.vfs.resolveId("/feed/2026-06-10/a1.json")).toBe("a1"); // compat: id en la ruta
     expect(ctx.vfs.resolveId("nope")).toBeNull();
+    // las RUTAS (con "/") NO se resuelven por aquí: van por idAtPath.
+    expect(ctx.vfs.resolveId("/feed/2026-06-10/rust-async.json")).toBeNull();
+    expect(ctx.vfs.resolveId("2026-06-10/rust-async.md")).toBeNull();
+  });
+  test("idAtPath: ESTRICTO por ruta (absoluta del VFS o feed-relativa)", () => {
+    const { ctx } = harness();
+    expect(ctx.vfs.idAtPath("/feed/2026-06-10/rust-async.json")).toBe("a1"); // absoluta .json
+    expect(ctx.vfs.idAtPath("/feed/2026-06-10/rust-async.md")).toBe("a1"); // absoluta .md
+    expect(ctx.vfs.idAtPath("2026-06-10/rust-async.md")).toBe("a1"); // feed-relativa (?feed=)
+    expect(ctx.vfs.idAtPath("/2026-06-10/rust-async.md")).toBeNull(); // sin /feed → NO existe
+    expect(ctx.vfs.idAtPath("/feed/2026-06-10/nope.md")).toBeNull();
   });
   test("rm excluye del corpus vivo y F5 (reset) lo restaura", () => {
     const { ctx } = harness();
@@ -181,6 +189,32 @@ describe("vfs", () => {
     expect(md).toContain("title: Rust async");
     const fields = ctx.vfs.fromMarkdown((md ?? "").replace("Rust async", "Rust 2026"));
     expect(fields.title).toBe("Rust 2026");
+  });
+
+  // T-NEW-1: invariante SIN HUECOS. Todo lo que tree('/') lista debe existir:
+  // cada fichero read()≠null && stat==='file'; cada dir es navegable.
+  test("invariante sin huecos: cada nodo de tree('/') es resoluble", () => {
+    const { ctx } = harness();
+    const seen = new Set<string>();
+    const walk = (dir: string) => {
+      for (const child of ctx.vfs.list(dir)) {
+        // `ls` sobre un fichero devuelve su ruta normalizada; sobre un dir, nombres.
+        const full = child.startsWith("/") ? child : normalizePath(`${dir}/${child}`);
+        if (seen.has(full)) continue;
+        seen.add(full);
+        const st = ctx.vfs.stat(full);
+        expect(st).not.toBeNull();
+        if (st?.type === "dir") {
+          walk(full);
+        } else {
+          expect(ctx.vfs.read(full)).not.toBeNull();
+        }
+      }
+    };
+    walk("/");
+    // y el fichero de ~ que ls lista es leíble (era el hueco "history").
+    expect(seen.has("/home/johnny/.bash_history")).toBe(true);
+    expect(ctx.vfs.read("/home/johnny/.bash_history")).not.toBeNull();
   });
 });
 
@@ -324,6 +358,117 @@ describe("filesystem por comandos", () => {
   });
 });
 
+// ── repros del usuario: VFS sandbox Unix-fiel (resolución estricta de rutas) ──
+describe("vfs sandbox unix-fiel (repros)", () => {
+  // T-NEW-2: ls de una ruta inexistente (sin /feed) → error, no eco silencioso.
+  test("ls /2026-06-10/<slug>.md (sin /feed) → 'No existe'", async () => {
+    const h = harness();
+    await run(h, "ls /2026-06-10/rust-async.md");
+    expect(h.prints.join("\n")).toContain("No existe");
+  });
+
+  // T-NEW-3: ls de un fichero real → su nombre; ls de un dir → sus hijos.
+  test("ls de fichero real → su ruta; ls de día → contiene el slug", async () => {
+    const h = harness();
+    await run(h, "ls /feed/2026-06-10/rust-async.md");
+    expect(h.prints.join("\n")).toContain("rust-async.md");
+    const h2 = harness();
+    await run(h2, "ls /feed/2026-06-10");
+    expect(h2.prints.join("\n")).toContain("rust-async.md");
+  });
+
+  // T-NEW-4: cat del fichero de ~ que ls lista (antes era el hueco "history").
+  test("cat /home/johnny/.bash_history → contenido (no 'No existe')", async () => {
+    const h = harness();
+    await run(h, "cat /home/johnny/.bash_history");
+    const out = h.prints.join("\n");
+    expect(out).not.toContain("No existe");
+    expect(out).toContain("soulkiller");
+  });
+
+  // T-NEW-5: resolución estricta de cat por ruta.
+  test("cat por ruta: mala → 'No existe'; buena → el contenido", async () => {
+    const h = harness();
+    await run(h, "cat /ruta/mala/rust-async.md");
+    expect(h.prints.join("\n")).toContain("No existe");
+    const h2 = harness();
+    await run(h2, "cat /feed/2026-06-10/rust-async.md");
+    expect(h2.prints.join("\n")).toContain("Rust async");
+  });
+
+  // T-NEW-6: vi por ruta y por slug → openEditor(id).
+  test("vi por ruta y por slug abre el editor del mismo artículo", async () => {
+    const h = harness();
+    await run(h, "vi /feed/2026-06-10/rust-async.md");
+    expect(h.effects).toContain("openEditor:a1");
+    const h2 = harness();
+    await run(h2, "vi rust-async");
+    expect(h2.effects).toContain("openEditor:a1");
+  });
+
+  // T-NEW-7: rm por ruta y por slug elimina el artículo.
+  test("rm por ruta y por slug elimina el artículo", async () => {
+    const h = harness();
+    await run(h, "rm /feed/2026-06-10/rust-async.md");
+    expect(h.ctx.vfs.records().map((l) => l.id)).not.toContain("a1");
+    const h2 = harness();
+    await run(h2, "rm rust-async");
+    expect(h2.ctx.vfs.records().map((l) => l.id)).not.toContain("a1");
+  });
+
+  // T-NEW-8: display por ruta → 1 ficha (view:article).
+  test("display /feed/<día>/<slug>.md → ficha del artículo", async () => {
+    const h = harness();
+    await run(h, "display /feed/2026-06-10/rust-async.md");
+    const last = h.displays.at(-1);
+    expect(last?.view).toBe("article");
+    if (last?.view === "article") expect(last.link.id).toBe("a1");
+  });
+
+  // T-NEW-9: open | display y open solo → ficha (sin doble pintado conceptual).
+  test("open <ruta> | display → ficha; open <ruta> solo → ficha", async () => {
+    const h = harness();
+    await run(h, "open /feed/2026-06-10/rust-async.md | display");
+    let last = h.displays.at(-1);
+    expect(last?.view).toBe("article");
+    if (last?.view === "article") expect(last.link.id).toBe("a1");
+    const h2 = harness();
+    await run(h2, "open /feed/2026-06-10/rust-async.md");
+    expect(h2.displays).toHaveLength(1); // el tail pinta UNA sola ficha
+    last = h2.displays.at(-1);
+    expect(last?.view).toBe("article");
+  });
+
+  // T-NEW-10: regla TAIL=pantalla. stdout de datos final pinta el viewport.
+  test("tail rule: article-loader <ruta> solo → ficha; grep solo → índice", async () => {
+    const h = harness();
+    await run(h, "article-loader /feed/2026-06-10/rust-async.md");
+    expect(h.displays.at(-1)?.view).toBe("article");
+    const h2 = harness();
+    await run(h2, "grep Rust");
+    expect(h2.displays.at(-1)?.view).toBe("index");
+  });
+
+  // T-NEW-10b: article-loader con ruta feed-relativa (la del ?feed=).
+  test("article-loader '<día>/<slug>.md' (feed-relativa) → ficha", async () => {
+    const h = harness();
+    await run(h, 'article-loader "2026-06-10/rust-async.md"');
+    expect(h.displays.at(-1)?.view).toBe("article");
+  });
+
+  // T-NEW-12: cwd-relativo. Desde /feed/<día>, los nombres pelados resuelven.
+  test("desde /feed/<día>: cat/vi/rm <slug>.md funcionan (cwd-relativo)", async () => {
+    const h = harness();
+    h.ctx.session.cwd = "/feed/2026-06-10";
+    await run(h, "cat rust-async.md");
+    expect(h.prints.join("\n")).toContain("Rust async");
+    await run(h, "vi rust-async.md");
+    expect(h.effects).toContain("openEditor:a1");
+    await run(h, "rm rust-async.md");
+    expect(h.ctx.vfs.records().map((l) => l.id)).not.toContain("a1");
+  });
+});
+
 describe("transformaciones de stream", () => {
   test("head corta el índice", async () => {
     const h = harness();
@@ -352,10 +497,13 @@ describe("transformaciones de stream", () => {
 });
 
 describe("acciones de efectos", () => {
-  test("link copia el permalink", async () => {
+  test("link <id> | xclip copia el permalink (?feed=…)", async () => {
     const h = harness();
-    await run(h, "link a1");
-    expect(h.effects.some((e) => e.startsWith("copy:"))).toBe(true);
+    await run(h, "link a1 | xclip");
+    const copy = h.effects.find((e) => e.startsWith("copy:"));
+    expect(copy).toBeDefined();
+    expect(copy).toContain("?feed=");
+    expect(copy).toContain("rust-async.md");
   });
   test("xclip copia texto al portapapeles", async () => {
     const h = harness();
