@@ -142,6 +142,62 @@
 
 /* ───────── tag chips ───────── */
 
+/* Contenedor del bloque de filtros (botón FILTROS + paleta de tags). El botón
+   sólo se ve en móvil; en desktop la paleta se muestra siempre. */
+.filterSection {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mks-space-3);
+}
+
+/* Botón FILTROS — sólo en móvil (display:none en desktop, ver abajo). Estética
+   chip cyberpunk: brasa de acento, cuña que rota al abrir. */
+.filterToggle {
+  display: none;
+  align-items: center;
+  gap: var(--mks-space-2);
+  align-self: flex-start;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  text-transform: uppercase;
+  color: var(--mks-accent);
+  background: var(--mks-bg-surface);
+  border: 1px solid var(--mks-accent-line);
+  border-radius: var(--mks-radius-sm);
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: box-shadow var(--mks-dur-fast) var(--mks-ease),
+    border-color var(--mks-dur-fast) var(--mks-ease),
+    color var(--mks-dur-fast) var(--mks-ease);
+}
+
+.filterToggle:hover,
+.filterToggleOn {
+  box-shadow: 0 0 8px var(--mks-accent-glow), inset 0 0 8px var(--mks-accent-tint-2);
+  text-shadow: 0 0 6px var(--mks-accent-glow);
+}
+
+.filterIcon {
+  opacity: 0.8;
+}
+
+/* Tag activo resumido junto a FILTROS cuando la paleta está plegada. */
+.filterBadge {
+  color: var(--mks-text-strong);
+  text-transform: none;
+  letter-spacing: var(--mks-tracking-wide);
+}
+
+.filterCaret {
+  margin-left: auto;
+  font-size: var(--mks-text-2xs);
+  line-height: 1;
+  transition: transform var(--mks-dur-fast) var(--mks-ease);
+}
+
 .tagGroup {
   position: relative;
   z-index: 1;
@@ -524,6 +580,30 @@
     width: 12px;
     height: 12px;
   }
+
+  /* En móvil aparece el botón FILTROS y la paleta de tags queda plegada hasta
+     que se abre — así se libera real estate para los despachos. */
+  .filterToggle {
+    display: inline-flex;
+  }
+  .tagGroup {
+    display: none;
+  }
+  .tagGroupOpen {
+    display: flex;
+    animation: tags-reveal var(--mks-dur-cine-fast) var(--mks-ease-cine) both;
+  }
+}
+
+@keyframes tags-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ───────── reduced motion ───────── */
@@ -543,6 +623,9 @@
     transform: none;
   }
   .rowHighlight {
+    animation: none;
+  }
+  .tagGroupOpen {
     animation: none;
   }
 }

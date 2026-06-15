@@ -38,8 +38,11 @@
   mix-blend-mode: multiply;
 }
 
+/* En móvil el tubo CRT ocupa la PANTALLA COMPLETA: sin banda letterbox, para
+   exprimir el real estate. El bisel/viñeta interior del .shell sigue vendiendo
+   el tubo aunque pegue a los bordes. */
 @media (max-width: 560px) {
   .page {
-    padding: var(--mks-space-3);
+    padding: 0;
   }
 }

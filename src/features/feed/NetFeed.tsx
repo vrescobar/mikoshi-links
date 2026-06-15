@@ -73,6 +73,9 @@ export function NetFeed() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // En móvil la paleta de tags vive plegada bajo el botón FILTROS (se exprime
+  // el real estate). En desktop el CSS la muestra siempre, ignorando este flag.
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const openPalette = useCallback((e?: KeyboardEvent) => {
     e?.preventDefault();
@@ -331,30 +334,57 @@ export function NetFeed() {
             </div>
           </div>
 
-          {/* ───────── tag filter chips (TODA la paleta, con recuento) ───────── */}
+          {/* ───────── tag filter chips (TODA la paleta, con recuento) ─────────
+              En móvil van plegados bajo FILTROS; en desktop el CSS los muestra
+              siempre y oculta el botón. */}
           {allTags.length > 0 && (
-            <div class={styles.tagGroup} role="group" aria-label="Filtrar por tag">
+            <div class={styles.filterSection}>
               <button
                 type="button"
-                class={`${styles.tagChip} ${activeTag === null ? styles.tagOn : ""}`}
-                onClick={() => setActiveTag(null)}
+                class={`${styles.filterToggle} ${filtersOpen ? styles.filterToggleOn : ""}`}
+                onClick={() => setFiltersOpen((o) => !o)}
+                aria-expanded={filtersOpen}
+                aria-controls="netfeed-tags"
               >
-                ✦ TODO · {allLinks.length}
+                <span class={styles.filterIcon} aria-hidden="true">
+                  ▤
+                </span>
+                FILTROS
+                {activeTag && (
+                  <span class={styles.filterBadge}>· {activeTag}</span>
+                )}
+                <span class={styles.filterCaret} aria-hidden="true">
+                  {filtersOpen ? "▴" : "▾"}
+                </span>
               </button>
-              {allTags.map((t) => (
+              <div
+                id="netfeed-tags"
+                class={`${styles.tagGroup} ${filtersOpen ? styles.tagGroupOpen : ""}`}
+                role="group"
+                aria-label="Filtrar por tag"
+              >
                 <button
-                  key={t.id}
                   type="button"
-                  class={`${styles.tagChip} ${activeTag === t.label ? styles.tagOn : ""}`}
-                  style={{ ["--tag-color" as string]: t.color }}
-                  aria-pressed={activeTag === t.label}
-                  onClick={() => toggleTag(t.label)}
+                  class={`${styles.tagChip} ${activeTag === null ? styles.tagOn : ""}`}
+                  onClick={() => setActiveTag(null)}
                 >
-                  {t.glyph ? `${t.glyph} ` : ""}
-                  {t.label}
-                  <span class={styles.tagCount}> · {tagCounts.get(t.label) ?? 0}</span>
+                  ✦ TODO · {allLinks.length}
                 </button>
-              ))}
+                {allTags.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    class={`${styles.tagChip} ${activeTag === t.label ? styles.tagOn : ""}`}
+                    style={{ ["--tag-color" as string]: t.color }}
+                    aria-pressed={activeTag === t.label}
+                    onClick={() => toggleTag(t.label)}
+                  >
+                    {t.glyph ? `${t.glyph} ` : ""}
+                    {t.label}
+                    <span class={styles.tagCount}> · {tagCounts.get(t.label) ?? 0}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

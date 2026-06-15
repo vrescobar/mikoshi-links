@@ -341,6 +341,18 @@
   .optional {
     display: none;
   }
+
+  /* PANTALLA COMPLETA en móvil: el tubo llena el viewport entero (sin banda
+     letterbox), sin esquinas redondeadas ni borde que recorten el área útil.
+     La viñeta interior (box-shadow inset del .shell) sigue dando profundidad. */
+  .fullscreen {
+    height: 100dvh;
+    min-height: 100dvh;
+  }
+  .shell {
+    border: none;
+    border-radius: 0;
+  }
 }
 
 /* ──────────────────────────────────────────────────── reduced motion */
