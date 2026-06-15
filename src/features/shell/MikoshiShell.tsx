@@ -122,6 +122,8 @@ export interface ShellState {
   viewIntent: ViewIntent | null;
   consoleLines: ConsoleLine[];
   clearConsole(): void;
+  /** Directorio de trabajo actual (para el prompt). */
+  cwd: string;
   osReady: boolean;
   osError: string | null;
   corpus: LinkItem[];
@@ -139,6 +141,7 @@ const NOOP: ShellState = {
   viewIntent: null,
   consoleLines: [],
   clearConsole: () => {},
+  cwd: "/home/johnny",
   osReady: false,
   osError: null,
   corpus: [],
@@ -251,6 +254,7 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       viewIntent: os.viewIntent,
       consoleLines: os.consoleLines,
       clearConsole: os.clearConsole,
+      cwd: os.cwd,
       osReady: os.ready,
       osError: os.error,
       corpus: os.corpus,

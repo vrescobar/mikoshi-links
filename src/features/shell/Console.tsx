@@ -8,9 +8,8 @@ import type { RefObject } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { Oscilloscope, type Waveform } from "../../components/fx/Oscilloscope";
 import type { ConsoleLine } from "./types";
+import { promptLabel } from "./osRuntime";
 import styles from "./Console.module.css";
-
-const PROMPT = "johnny@mikoshi:~$";
 
 function lineClass(kind: ConsoleLine["kind"]): string {
   switch (kind) {
@@ -31,6 +30,8 @@ export interface ConsoleProps {
   clearConsole(): void;
   scopeWave: Waveform;
   scopePing: number;
+  /** Directorio de trabajo actual (para el prompt vivo). */
+  cwd: string;
   /** Texto de modo a la izquierda del prompt (p. ej. "NETFEED · pág 1/9"). */
   pill: string;
   /** Pistas de teclado tenues a la derecha. */
@@ -45,10 +46,12 @@ export function Console({
   clearConsole,
   scopeWave,
   scopePing,
+  cwd,
   pill,
   hints,
   inputRef,
 }: ConsoleProps) {
+  const prompt = promptLabel(cwd);
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [histIdx, setHistIdx] = useState(-1);
@@ -104,7 +107,7 @@ export function Console({
         <div class={styles.scroll} ref={scrollRef} role="log" aria-live="polite" aria-label="salida de la consola">
           {lines.map((l, i) => (
             <div key={i} class={`${styles.line} ${lineClass(l.kind)}`}>
-              {l.kind === "in" ? <span class={styles.linePrompt}>{PROMPT} </span> : null}
+              {l.kind === "in" ? <span class={styles.linePrompt}>{l.prompt ?? prompt} </span> : null}
               {l.text}
             </div>
           ))}
@@ -124,7 +127,7 @@ export function Console({
 
         <div class={styles.repl}>
           <span class={styles.prompt} aria-hidden="true">
-            {PROMPT}
+            {prompt}
           </span>
           <input
             ref={inputRef}

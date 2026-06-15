@@ -93,7 +93,7 @@ function fmtTs(iso: string): string {
 export function NetFeed() {
   const reduced = useReducedMotion();
   // El OS es la fuente de verdad: la vista, la consola y el corpus salen de aquí.
-  const { dispatch, viewIntent, consoleLines, clearConsole, scopeOverride, corpus, tags, osReady, osError, rev, bootReplay } =
+  const { dispatch, viewIntent, consoleLines, clearConsole, cwd, scopeOverride, corpus, tags, osReady, osError, rev, bootReplay } =
     useShell();
 
   // Estado puramente local de la GUI (no afecta a la shell).
@@ -319,6 +319,7 @@ export function NetFeed() {
       clearConsole={clearConsole}
       scopeWave={scopeWave}
       scopePing={scopePing}
+      cwd={cwd}
       pill={pillText}
       hints={hints}
       inputRef={consoleInputRef}

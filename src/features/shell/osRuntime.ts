@@ -28,6 +28,8 @@ export interface OsRuntime {
   /** Ejecuta una línea de órdenes. `echo` la imprime como entrada (def. true). */
   dispatch(input: string, opts?: { echo?: boolean }): Promise<void>;
   clearConsole(): void;
+  /** Directorio de trabajo actual (alimenta el prompt). */
+  cwd: string;
   /** Markdown sintético de un artículo (para el mini-editor), o null. */
   readMarkdown(id: string): string | null;
   /** Guarda el markdown editado en el overlay (RAM) y repinta la vista. */
@@ -39,6 +41,14 @@ export interface OsRuntime {
 // La consola arranca limpia (sin instrucciones de uso); `help` las muestra.
 const INTRO: ConsoleLine[] = [];
 
+const HOME = "/home/johnny";
+
+/** Construye el prompt: johnny@mikoshi:<cwd>$ con ~ para el home. */
+export function promptLabel(cwd: string): string {
+  const path = cwd === HOME ? "~" : cwd.startsWith(`${HOME}/`) ? `~${cwd.slice(HOME.length)}` : cwd;
+  return `johnny@mikoshi:${path}$`;
+}
+
 export function useOsRuntime(fx: HostEffects): OsRuntime {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +56,7 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
   const [tags, setTags] = useState<Tag[]>([]);
   const [viewIntent, setViewIntent] = useState<ViewIntent | null>(null);
   const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>(INTRO);
+  const [cwd, setCwd] = useState(HOME);
   const [rev, setRev] = useState(0);
 
   const vfsRef = useRef<Vfs | null>(null);
@@ -87,7 +98,9 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
       const vfs = vfsRef.current;
       const session = sessionRef.current;
       if (echo && trimmed) {
-        setConsoleLines((l) => [...l, { kind: "in", text: trimmed }]);
+        // Congela el prompt con el cwd ANTES de ejecutar (cd cambia el siguiente).
+        const prompt = promptLabel(session.cwd);
+        setConsoleLines((l) => [...l, { kind: "in", text: trimmed, prompt }]);
         session.history.push(trimmed);
       }
       if (!vfs) {
@@ -109,6 +122,7 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
         clearScreen: () => setConsoleLines([]),
       };
       await runPipeline(trimmed, ctx, COMMANDS);
+      setCwd(session.cwd); // refleja `cd` en el prompt
       if (sync) syncUrl(lastIntentRef.current);
     },
     [bump, syncUrl],
@@ -200,6 +214,7 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
     consoleLines,
     dispatch,
     clearConsole,
+    cwd,
     readMarkdown,
     saveMarkdown,
     rev,

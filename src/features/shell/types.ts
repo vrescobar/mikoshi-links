@@ -23,6 +23,8 @@ export type ViewIntent =
 export interface ConsoleLine {
   kind: "in" | "out" | "err" | "sys";
   text: string;
+  /** Prompt con el que se tecleó (sólo "in"): congela el cwd de ese momento. */
+  prompt?: string;
 }
 
 /** Las acciones del "mundo real" que una orden puede disparar. Las implementa el
