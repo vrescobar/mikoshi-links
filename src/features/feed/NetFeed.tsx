@@ -237,7 +237,7 @@ export function NetFeed() {
           const target = s.visible[s.cursor];
           if (s.cursor >= 0 && target) {
             e.preventDefault();
-            window.open(target.url, "_blank", "noopener,noreferrer");
+            s.dispatch(`links "${target.url}"`);
           }
           break;
         }
@@ -489,7 +489,19 @@ export function NetFeed() {
                       >
                         <span class={styles.rank}>{String(pageStart + i + 1).padStart(2, "0")}</span>
                         <div class={styles.main}>
-                          <a class={styles.title} href={link.url} target="_blank" rel="noreferrer">
+                          <a
+                            class={styles.title}
+                            href={link.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => {
+                              // Clic normal → pasa por la shell (links <url>); deja
+                              // cmd/ctrl/shift/clic-medio al navegador (abrir/copiar).
+                              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                              e.preventDefault();
+                              dispatch(`links "${link.url}"`);
+                            }}
+                          >
                             <Favicon domain={link.domain} class={styles.favicon} />
                             {!reduced && rowFx.glitch.has(link.id) ? (
                               <GlitchText text={link.title} trigger={rowFx.triggers[link.id] ?? "interval"} />
@@ -614,7 +626,17 @@ export function NetFeed() {
               <h1 class={styles.dossierTitle}>
                 {!reduced ? <GlitchText text={detail.title} trigger="interval" /> : detail.title}
               </h1>
-              <a class={styles.openExt} href={detail.url} target="_blank" rel="noreferrer">
+              <a
+                class={styles.openExt}
+                href={detail.url}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                  e.preventDefault();
+                  dispatch(`links "${detail.url}"`);
+                }}
+              >
                 ABRIR ORIGINAL <span aria-hidden="true">↗</span>
               </a>
             </header>

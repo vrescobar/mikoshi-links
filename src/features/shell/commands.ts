@@ -356,6 +356,27 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    name: "links",
+    aliases: ["lynx", "w3m", "xdg-open"],
+    summary: "abre una URL (o un artículo) en una pestaña nueva",
+    help: [
+      "uso: links <url|id>",
+      "  el navegador de la terminal: abre el original en otra pestaña.",
+      "  acepta una URL http(s) o el id/ruta de un artículo del archivo.",
+    ],
+    run: (args, _stdin, ctx) => {
+      const target = parseArgs(args).positionals[0];
+      if (!target) throw new Error("uso: links <url|id>");
+      let url = target;
+      if (!/^https?:\/\//i.test(target)) {
+        const link = resolveOrThrow(ctx, target, "links");
+        url = link.url;
+      }
+      ctx.fx.openExternal(url);
+      return { kind: "text", lines: [`links: abriendo ${url} …`] };
+    },
+  },
+  {
     name: "link",
     summary: "copia el permalink de un artículo",
     run: (args, _stdin, ctx) => {

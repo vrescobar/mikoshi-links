@@ -314,6 +314,16 @@ describe("acciones de efectos", () => {
     await run(h, "link a1");
     expect(h.effects.some((e) => e.startsWith("copy:"))).toBe(true);
   });
+  test("links abre una URL externa", async () => {
+    const h = harness();
+    await run(h, 'links "https://foo.bar/x"');
+    expect(h.effects).toContain("openExternal:https://foo.bar/x");
+  });
+  test("links acepta un id del archivo y abre su URL", async () => {
+    const h = harness();
+    await run(h, "links a1");
+    expect(h.effects).toContain("openExternal:https://example.com/a1");
+  });
   test("reboot y soulkiller disparan sus efectos", async () => {
     const h = harness();
     await run(h, "reboot");
