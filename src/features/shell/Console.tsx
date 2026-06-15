@@ -1,9 +1,10 @@
-// Console.tsx — la consola TTY inline del footer (E3).
+// Console.tsx — la consola TTY inline del footer (estilo "Quake").
 //
-// El raíl inferior del CRT deja de ser decorativo: es la shell. Arriba, el
-// viewport (feed/ficha); aquí abajo, el scrollback de salida + el prompt vivo.
-// Escribir + Enter ejecuta por el kernel (dispatch); la salida textual aparece
-// debajo. El osciloscopio se conserva como acento. Honra reduced-motion (CSS).
+// Plegada por defecto: sólo el prompt vivo + un "peek" con el ÚLTIMO comando
+// ejecutado (1 línea, sin crecer). Así, navegando la web a clicks, no roba
+// pantalla. Al ENFOCAR la shell (click/teclado) se despliega y muestra el
+// scrollback completo (histórico + salidas); al desenfocar, se repliega. Honra
+// reduced-motion (sin la animación de deslizado).
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { Oscilloscope, type Waveform } from "../../components/fx/Oscilloscope";
@@ -55,14 +56,19 @@ export function Console({
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [histIdx, setHistIdx] = useState(-1);
-  const [open, setOpen] = useState(true);
+  // Desplegada = la shell tiene el foco (estilo Quake). Navegar la web (clicks
+  // fuera) la mantiene plegada.
+  const [expanded, setExpanded] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const localRef = useRef<HTMLInputElement>(null);
+  const ref = inputRef ?? localRef;
 
-  // Auto-scroll al fondo cuando entran líneas nuevas.
+  // Auto-scroll al fondo cuando entran líneas nuevas (estando desplegada).
   useEffect(() => {
+    if (!expanded) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [lines, open]);
+  }, [lines, expanded]);
 
   const submit = useCallback(() => {
     const raw = input;
@@ -70,7 +76,6 @@ export function Console({
     setHistIdx(-1);
     if (raw.trim()) setHistory((h) => [...h, raw]);
     dispatch(raw);
-    setOpen(true);
   }, [input, dispatch]);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -98,29 +103,49 @@ export function Console({
       e.preventDefault();
       clearConsole();
     }
-    // Esc lo deja escapar: NetFeed lo gestiona (blur).
   };
 
+  // El último comando tecleado — "peek" cuando está plegada (sin crecer).
+  let lastCmd: ConsoleLine | undefined;
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (lines[i]?.kind === "in") {
+      lastCmd = lines[i];
+      break;
+    }
+  }
+
   return (
-    <div class={styles.console}>
-      {open && lines.length > 0 && (
-        <div class={styles.scroll} ref={scrollRef} role="log" aria-live="polite" aria-label="salida de la consola">
-          {lines.map((l, i) => (
-            <div key={i} class={`${styles.line} ${lineClass(l.kind)}`}>
-              {l.kind === "in" ? <span class={styles.linePrompt}>{l.prompt ?? prompt} </span> : null}
-              {l.text}
-            </div>
-          ))}
+    <div class={`${styles.console} ${expanded ? styles.expanded : styles.collapsed}`}>
+      {/* scrollback (desplegado): histórico + salidas */}
+      <div class={styles.scroll} ref={scrollRef} role="log" aria-live="polite" aria-label="salida de la consola">
+        {lines.map((l, i) => (
+          <div key={i} class={`${styles.line} ${lineClass(l.kind)}`}>
+            {l.kind === "in" ? <span class={styles.linePrompt}>{l.prompt ?? prompt} </span> : null}
+            {l.text}
+          </div>
+        ))}
+      </div>
+
+      {/* peek (plegado): sólo el último comando, 1 línea, con elipsis */}
+      {!expanded && lastCmd && (
+        <div class={styles.peek} aria-hidden="true">
+          <span class={styles.linePrompt}>{lastCmd.prompt ?? prompt} </span>
+          {lastCmd.text}
         </div>
       )}
 
-      <div class={styles.bar}>
+      <div class={styles.bar} onMouseDown={() => ref.current?.focus()}>
         <button
           type="button"
           class={styles.pill}
-          onClick={() => setOpen((o) => !o)}
-          title={open ? "Plegar salida" : "Desplegar salida"}
-          aria-expanded={open}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (expanded) ref.current?.blur();
+            else ref.current?.focus();
+          }}
+          title={expanded ? "Plegar la shell" : "Desplegar la shell"}
+          aria-expanded={expanded}
         >
           {pill}
         </button>
@@ -130,12 +155,14 @@ export function Console({
             {prompt}
           </span>
           <input
-            ref={inputRef}
+            ref={ref}
             type="text"
             class={styles.input}
             value={input}
             onInput={(e) => setInput((e.target as HTMLInputElement).value)}
             onKeyDown={onKeyDown}
+            onFocus={() => setExpanded(true)}
+            onBlur={() => setExpanded(false)}
             spellcheck={false}
             autocomplete="off"
             autocorrect="off"

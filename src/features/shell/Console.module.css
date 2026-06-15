@@ -11,18 +11,38 @@
   font-size: var(--mks-text-md);
 }
 
-/* ── scrollback de salida ──────────────────────────────────────────── */
+/* ── scrollback de salida (se despliega estilo Quake al enfocar) ─────── */
 .scroll {
-  max-height: 28vh;
-  overflow-y: auto;
-  padding: var(--mks-space-2) var(--mks-space-3);
-  border-bottom: 1px solid var(--mks-border);
+  max-height: 0;
+  overflow: hidden;
+  padding: 0 var(--mks-space-3);
   display: flex;
   flex-direction: column;
   gap: 1px;
   color: var(--mks-text);
   background: var(--mks-bg-overlay);
   scrollbar-width: thin;
+  transition: max-height var(--mks-dur, 0.2s) ease, padding var(--mks-dur, 0.2s) ease;
+}
+
+.expanded .scroll {
+  max-height: 42vh;
+  overflow-y: auto;
+  padding: var(--mks-space-2) var(--mks-space-3);
+  border-bottom: 1px solid var(--mks-border);
+}
+
+/* ── peek (plegado): sólo el último comando, 1 línea, sin crecer ─────── */
+.peek {
+  display: block;
+  padding: 4px var(--mks-space-3);
+  border-bottom: 1px solid var(--mks-border);
+  background: var(--mks-bg-overlay);
+  color: var(--mks-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--mks-text-sm);
 }
 
 .line {
@@ -126,5 +146,11 @@
   }
   .input::placeholder {
     content: "";
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll {
+    transition: none;
   }
 }
