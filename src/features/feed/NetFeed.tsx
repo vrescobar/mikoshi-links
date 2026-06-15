@@ -20,6 +20,7 @@ import { Favicon } from "../../components/Favicon";
 import { useShell } from "../shell/MikoshiShell";
 import { Console } from "../shell/Console";
 import { BootScreen } from "../shell/BootScreen";
+import { linkPermalink } from "../../lib/urlState";
 import styles from "./NetFeed.module.css";
 
 const BRAND = "Netfeed Salmorejo";
@@ -184,7 +185,7 @@ export function NetFeed() {
   }, [detail, dispatch]);
   const copyPermalink = useCallback(
     (id: string) => {
-      dispatch(`link ${id}`);
+      dispatch(`xclip "${linkPermalink(id)}"`);
       setCopiedId(id);
       setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1400);
     },
@@ -606,7 +607,14 @@ export function NetFeed() {
           </div>
         )}
       </ConsoleFrame>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} links={corpus} onSelect={openDetail} />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        links={corpus}
+        cwd={cwd}
+        onSelect={openDetail}
+        onSearch={(q) => dispatch(`search "${q}" | display`)}
+      />
     </>
   );
 
@@ -673,7 +681,17 @@ export function NetFeed() {
                 <div class={styles.metaCell}>
                   <dt class={styles.metaCellKey}>URL</dt>
                   <dd class={styles.metaCellVal}>
-                    <a class={styles.urlVal} href={detail.url} target="_blank" rel="noreferrer">
+                    <a
+                      class={styles.urlVal}
+                      href={detail.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                        e.preventDefault();
+                        dispatch(`links "${detail.url}"`);
+                      }}
+                    >
                       {detail.url}
                     </a>
                   </dd>

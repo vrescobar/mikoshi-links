@@ -381,6 +381,23 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    name: "xclip",
+    aliases: ["pbcopy", "clip"],
+    summary: "copia texto al portapapeles (xclip <texto>  o  … | xclip)",
+    run: (args, stdin, ctx) => {
+      const text = args.length
+        ? args.join(" ")
+        : stdin?.kind === "text"
+          ? stdin.lines.join("\n")
+          : stdin?.kind === "record"
+            ? stdin.link.url
+            : "";
+      if (!text) throw new Error("uso: xclip <texto>  (o  cat <fichero> | xclip)");
+      const ok = ctx.fx.copyToClipboard(text);
+      return { kind: "text", lines: [ok ? `xclip: copiado (${text.length} bytes)` : text] };
+    },
+  },
+  {
     name: "link",
     summary: "copia el permalink de un artículo",
     run: (args, _stdin, ctx) => {

@@ -1,14 +1,15 @@
-// CommandPalette — buscador FUZZY tipo terminal (overlay) abierto con Ctrl/Cmd+K.
-// Busca sobre TODA la base de datos (todos los días, no sólo el visible): teclea,
-// navega con ↑/↓, INTRO abre el enlace en una pestaña nueva, ESC aborta. Piel
-// "salmorejo:~$" con caret de bloque; resultados como líneas de shell con el día.
+// CommandPalette — el buscador FUZZY como comando de la shell (overlay, Ctrl/Cmd+K
+// o `/`). La piel es una línea de shell: `<prompt> search <query>`. Teclea para
+// previsualizar resultados (Fuse.js sobre TODO el corpus); INTRO ejecuta
+// `search "<query>" | display` (los resultados aterrizan en el feed); hacer click
+// en un resultado ejecuta `open <id>` (su ficha). ESC aborta.
 //
 // Adaptado de ~/projects/mikoshi-design/src/components/feedback/CommandPalette.tsx
-// (React → Preact): aquí las entradas son enlaces y el ranking es Fuse.js (el
-// mismo motor que el filtro del día), pero sobre el corpus completo.
+// (React → Preact): entradas = enlaces, ranking = Fuse.js (mismo motor del filtro).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { LinkItem } from "../../lib/api";
 import { makeFuse, fuzzySearch } from "../../lib/fuzzy";
+import { promptLabel } from "../../features/shell/osRuntime";
 import { Overlay } from "./Overlay";
 import styles from "./CommandPalette.module.css";
 
@@ -19,12 +20,15 @@ interface CommandPaletteProps {
   onClose: () => void;
   /** Corpus donde buscar: TODOS los enlaces de la BD (no sólo el día visible). */
   links: LinkItem[];
-  /** Abre la FICHA dedicada del enlace elegido (no la web externa): el usuario
-   *  llega a toda la metadata desde la búsqueda. */
+  /** cwd actual (para pintar el prompt de la shell). */
+  cwd: string;
+  /** Click en un resultado → `open <id>` (su ficha). */
   onSelect: (id: string) => void;
+  /** INTRO → `search "<query>" | display` (resultados al feed). */
+  onSearch: (query: string) => void;
 }
 
-export function CommandPalette({ open, onClose, links, onSelect }: CommandPaletteProps) {
+export function CommandPalette({ open, onClose, links, cwd, onSelect, onSearch }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
 
@@ -43,6 +47,12 @@ export function CommandPalette({ open, onClose, links, onSelect }: CommandPalett
     onSelect(link.id);
   }
 
+  function runSearch() {
+    const q = query.trim();
+    onClose();
+    if (q) onSearch(q);
+  }
+
   function handleKey(e: KeyboardEvent) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -52,21 +62,20 @@ export function CommandPalette({ open, onClose, links, onSelect }: CommandPalett
       setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const target = results[active];
-      if (target) go(target);
+      runSearch();
     }
   }
 
   return (
-    <Overlay title="salmorejo shell" open={open} onClose={onClose}>
+    <Overlay title="search" open={open} onClose={onClose}>
       <div class={styles.shellRow}>
         <span class={styles.shellPrompt} aria-hidden="true">
-          salmorejo:~$
+          {promptLabel(cwd)} search
         </span>
         <input
           type="text"
           class={styles.shellInput}
-          placeholder="buscar en todo el archivo…"
+          placeholder="<texto> — INTRO ejecuta search …|display"
           value={query}
           onInput={(e) => {
             setQuery((e.target as HTMLInputElement).value);
@@ -104,7 +113,7 @@ export function CommandPalette({ open, onClose, links, onSelect }: CommandPalett
         ))}
       </ul>
       <p class={styles.shellHint} aria-hidden="true">
-        {"# ↑/↓ navega · INTRO abre la ficha · ESC aborta"}
+        {"# INTRO → search …|display · click → open <id> · ESC aborta"}
       </p>
     </Overlay>
   );

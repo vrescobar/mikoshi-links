@@ -344,6 +344,16 @@ describe("acciones de efectos", () => {
     await run(h, "link a1");
     expect(h.effects.some((e) => e.startsWith("copy:"))).toBe(true);
   });
+  test("xclip copia texto al portapapeles", async () => {
+    const h = harness();
+    await run(h, 'xclip "hola mundo"');
+    expect(h.effects).toContain("copy:hola mundo");
+  });
+  test("cat … | xclip copia la salida", async () => {
+    const h = harness();
+    await run(h, "cat /etc/motd | xclip");
+    expect(h.effects.some((e) => e.startsWith("copy:") && e.includes("Netfeed"))).toBe(true);
+  });
   test("links abre una URL externa", async () => {
     const h = harness();
     await run(h, 'links "https://foo.bar/x"');
