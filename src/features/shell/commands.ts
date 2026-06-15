@@ -1,0 +1,458 @@
+// commands.ts — el registro de órdenes: cada una es una función JS que opera
+// sobre el VFS, la sesión o los efectos del host. Añadir una orden = añadir una
+// entrada aquí (la gracia del motor propio). Sin estado global: todo via ctx.
+//
+// Convención: las órdenes de DATOS (article-index, filter, grep, find, cat…)
+// devuelven un Stream para encadenar con `| display`. Las órdenes de NAVEGACIÓN
+// y ACCIÓN (open, next, prev, back, unfilter, rm…) repintan el viewport ellas
+// mismas (llaman ctx.display) y no necesitan tubería.
+import type { Command, CmdCtx, Stream } from "./types";
+import type { LinkItem } from "../../lib/api";
+import type { Waveform } from "../../components/fx/Oscilloscope";
+import { parseArgs } from "./kernel";
+import { resolvePath } from "./vfs";
+import { makeFuse, fuzzySearch } from "../../lib/fuzzy";
+import { linkPermalink } from "../../lib/urlState";
+
+const WAVES: Waveform[] = ["composite", "sine", "square", "sawtooth", "triangle", "pulse"];
+
+/** Días/horas legibles desde milisegundos. */
+export function humanizeUptime(ms: number): string {
+  const totalMin = Math.max(0, Math.floor(ms / 60000));
+  const days = Math.floor(totalMin / 1440);
+  const hours = Math.floor((totalMin % 1440) / 60);
+  if (days > 0) return `${days} día${days === 1 ? "" : "s"}, ${hours} h`;
+  const mins = totalMin % 60;
+  return `${hours} h, ${mins} min`;
+}
+
+/** Registros del índice activo (aplica el tag de sesión sobre el corpus vivo). */
+function activeRecords(ctx: CmdCtx): LinkItem[] {
+  const all = ctx.vfs.records();
+  const tag = ctx.session.tag;
+  return tag ? all.filter((l) => l.tags.some((t) => t.label === tag)) : all;
+}
+
+/** Fija lastIndexRecords, clampa la página y repinta el índice. */
+function showIndex(ctx: CmdCtx, links: LinkItem[]): void {
+  ctx.session.lastIndexRecords = links;
+  const pages = Math.max(1, Math.ceil(links.length / ctx.session.pageSize));
+  if (ctx.session.page >= pages) ctx.session.page = pages - 1;
+  if (ctx.session.page < 0) ctx.session.page = 0;
+  ctx.display({ view: "index", links, page: ctx.session.page, tag: ctx.session.tag });
+}
+
+function resolveOrThrow(ctx: CmdCtx, target: string | undefined, what: string): LinkItem {
+  if (!target) throw new Error(`uso: ${what} <id>`);
+  const id = ctx.vfs.resolveId(target);
+  const link = id ? ctx.vfs.get(id) : null;
+  if (!link) throw new Error(`${target}: artículo no encontrado`);
+  return link;
+}
+
+export const COMMANDS: Command[] = [
+  /* ── ayuda / identidad ───────────────────────────────────────────── */
+  {
+    name: "help",
+    aliases: ["?"],
+    summary: "lista las órdenes disponibles",
+    run: () => ({
+      kind: "text",
+      lines: [
+        "órdenes disponibles:",
+        ...COMMANDS.map((c) => `  ${c.name.padEnd(14)} ${c.summary}`),
+        "",
+        "tuberías estilo unix: article-index | filter --tag tool | display",
+        "man <orden> para más detalle · ↑/↓ historial",
+      ],
+    }),
+  },
+  {
+    name: "man",
+    summary: "manual de una orden (man <orden>)",
+    run: (args) => {
+      const name = args[0];
+      const cmd = name ? COMMANDS.find((c) => c.name === name || c.aliases?.includes(name)) : undefined;
+      if (!cmd) return { kind: "text", lines: [`man: no hay entrada para ${name ?? "(vacío)"}`] };
+      const alias = cmd.aliases?.length ? ` (alias: ${cmd.aliases.join(", ")})` : "";
+      return { kind: "text", lines: [`${cmd.name}${alias} — ${cmd.summary}`, ...(cmd.help ?? [])] };
+    },
+  },
+  {
+    name: "whoami",
+    summary: "identidad de la sesión",
+    run: () => ({ kind: "text", lines: ["johnny@mikoshi"] }),
+  },
+  {
+    name: "hostname",
+    summary: "nombre de la máquina",
+    run: () => ({ kind: "text", lines: ["mikoshi"] }),
+  },
+  {
+    name: "uptime",
+    summary: "tiempo y volumen del archivo",
+    run: (_args, _stdin, ctx) => {
+      const recs = ctx.vfs.records();
+      if (!recs.length) return { kind: "text", lines: ["uptime: archivo vacío — aún no hay drops"] };
+      const days = [...new Set(recs.map((r) => r.day))].sort();
+      const earliest = days[0] ?? recs[0]!.day;
+      const since = Date.now() - new Date(earliest).getTime();
+      return {
+        kind: "text",
+        lines: [
+          `up ${humanizeUptime(since)} · ${recs.length} señales en ${days.length} drops`,
+          `primer despacho: ${earliest}`,
+          "load average: 0.66, 0.42, 0.13",
+        ],
+      };
+    },
+  },
+
+  /* ── filesystem ──────────────────────────────────────────────────── */
+  {
+    name: "ls",
+    summary: "lista un directorio del VFS",
+    run: (args, _stdin, ctx) => {
+      const { positionals } = parseArgs(args);
+      const arg = positionals[0];
+      const path = arg ? resolvePath(ctx.session.cwd, arg) : ctx.session.cwd;
+      if (!ctx.vfs.exists(path)) throw new Error(`${arg ?? path}: No existe el fichero o el directorio`);
+      return { kind: "text", lines: ctx.vfs.list(path) };
+    },
+  },
+  {
+    name: "cat",
+    summary: "imprime un fichero (prueba /etc/salmorejo.conf)",
+    run: (args, _stdin, ctx) => {
+      const { positionals } = parseArgs(args);
+      if (!positionals.length) throw new Error("uso: cat <fichero>");
+      const lines: string[] = [];
+      for (const p of positionals) {
+        const content = ctx.vfs.read(resolvePath(ctx.session.cwd, p));
+        if (content === null) lines.push(`cat: ${p}: No existe el fichero o el directorio`);
+        else lines.push(...content);
+      }
+      return { kind: "text", lines };
+    },
+  },
+  {
+    name: "pwd",
+    summary: "directorio actual",
+    run: (_args, _stdin, ctx) => ({ kind: "text", lines: [ctx.session.cwd] }),
+  },
+  {
+    name: "cd",
+    summary: "cambia de directorio",
+    run: (args, _stdin, ctx) => {
+      const target = parseArgs(args).positionals[0] ?? "/home/johnny";
+      const abs = resolvePath(ctx.session.cwd, target);
+      const st = ctx.vfs.stat(abs);
+      if (!st || st.type !== "dir") throw new Error(`${target}: No es un directorio`);
+      ctx.session.cwd = abs;
+    },
+  },
+  {
+    name: "stat",
+    summary: "metadatos de una ruta",
+    run: (args, _stdin, ctx) => {
+      const target = parseArgs(args).positionals[0];
+      if (!target) throw new Error("uso: stat <ruta>");
+      const st = ctx.vfs.stat(resolvePath(ctx.session.cwd, target));
+      if (!st) throw new Error(`${target}: No existe el fichero o el directorio`);
+      return { kind: "text", lines: [`${target}: ${st.type === "dir" ? "directorio" : "fichero"}, ${st.size} bytes`] };
+    },
+  },
+  {
+    name: "tree",
+    summary: "árbol del VFS",
+    run: (args, _stdin, ctx) => {
+      const target = parseArgs(args).positionals[0];
+      const abs = target ? resolvePath(ctx.session.cwd, target) : "/";
+      return { kind: "text", lines: ctx.vfs.tree(abs) };
+    },
+  },
+  {
+    name: "echo",
+    summary: "imprime sus argumentos",
+    run: (args) => ({ kind: "text", lines: [args.join(" ")] }),
+  },
+
+  /* ── el índice y los artículos (DATOS) ───────────────────────────── */
+  {
+    name: "article-index",
+    aliases: ["index"],
+    summary: "lista el archivo cronológico como registros",
+    help: [
+      "uso: article-index [--chronological] [--reverse] [--amount N] [--batch B] [ruta]",
+      "  Sin flags devuelve TODO el archivo (reciente→antiguo). `display` pagina.",
+      "  --amount N --batch B corta un lote concreto (B 0-based).",
+    ],
+    run: (args, _stdin, ctx) => {
+      const { flags } = parseArgs(args, ["chronological", "reverse"]);
+      let links = ctx.vfs.records();
+      if (flags.reverse) links = [...links].reverse();
+      const amount = typeof flags.amount === "string" ? Number.parseInt(flags.amount, 10) : undefined;
+      const batch = typeof flags.batch === "string" ? Number.parseInt(flags.batch, 10) : 0;
+      if (amount && amount > 0) {
+        const start = Math.max(0, batch) * amount;
+        links = links.slice(start, start + amount);
+      }
+      return { kind: "records", links };
+    },
+  },
+  {
+    name: "article-loader",
+    aliases: ["load"],
+    summary: "carga un artículo como registro (article-loader <id|ruta>)",
+    run: (args, _stdin, ctx) => {
+      const link = resolveOrThrow(ctx, parseArgs(args).positionals[0], "article-loader");
+      return { kind: "record", link };
+    },
+  },
+  {
+    name: "filter",
+    aliases: ["filters"],
+    summary: 'filtra por tag (filter --tag tool | filters "tool,video")',
+    run: (args, stdin, ctx) => {
+      const { positionals, flags } = parseArgs(args);
+      const tagArg = typeof flags.tag === "string" ? flags.tag : positionals[0];
+      const tags = tagArg ? tagArg.split(",").map((s) => s.trim()).filter(Boolean) : [];
+      const base = stdin?.kind === "records" ? stdin.links : ctx.vfs.records();
+      ctx.session.page = 0;
+      ctx.session.tag = tags.length === 1 ? (tags[0] ?? null) : null;
+      if (!tags.length) return { kind: "records", links: base };
+      const set = new Set(tags);
+      return { kind: "records", links: base.filter((l) => l.tags.some((t) => set.has(t.label))) };
+    },
+  },
+  {
+    name: "grep",
+    aliases: ["search"],
+    summary: "busca difuso en el archivo (grep <texto>)",
+    run: (args, stdin, ctx) => {
+      const q = parseArgs(args).positionals.join(" ");
+      const base = stdin?.kind === "records" ? stdin.links : ctx.vfs.records();
+      if (!q) return { kind: "records", links: base };
+      return { kind: "records", links: fuzzySearch(makeFuse(base), q) };
+    },
+  },
+  {
+    name: "find",
+    summary: "busca registros por nombre/tag (find --name x --tag y)",
+    run: (args, _stdin, ctx) => {
+      const { flags } = parseArgs(args);
+      return {
+        kind: "records",
+        links: ctx.vfs.find({
+          name: typeof flags.name === "string" ? flags.name : undefined,
+          tag: typeof flags.tag === "string" ? flags.tag : undefined,
+        }),
+      };
+    },
+  },
+  {
+    name: "head",
+    summary: "primeros N elementos del stream (head [N])",
+    run: (args, stdin) => {
+      if (!stdin) return;
+      const { positionals, flags } = parseArgs(args);
+      const raw = typeof flags.lines === "string" ? flags.lines : positionals[0];
+      const n = raw ? Number.parseInt(raw, 10) : 10;
+      if (stdin.kind === "records") return { kind: "records", links: stdin.links.slice(0, n) };
+      if (stdin.kind === "text") return { kind: "text", lines: stdin.lines.slice(0, n) };
+      return stdin;
+    },
+  },
+  {
+    name: "sort",
+    summary: "ordena registros por día (sort [--reverse])",
+    run: (args, stdin) => {
+      if (!stdin || stdin.kind !== "records") return stdin ?? undefined;
+      const { flags } = parseArgs(args, ["reverse"]);
+      const links = [...stdin.links].sort((a, b) => a.day.localeCompare(b.day));
+      if (flags.reverse) links.reverse();
+      return { kind: "records", links };
+    },
+  },
+
+  /* ── el sink: pinta el viewport ──────────────────────────────────── */
+  {
+    name: "display",
+    aliases: ["view"],
+    summary: "pinta el stream en el viewport (índice o ficha)",
+    run: (_args, stdin, ctx) => {
+      if (!stdin) {
+        ctx.print(["display: nada que mostrar — usa una tubería (… | display)"]);
+        return;
+      }
+      if (stdin.kind === "record") {
+        ctx.display({ view: "article", link: stdin.link });
+        return;
+      }
+      if (stdin.kind === "records") {
+        showIndex(ctx, stdin.links);
+        return;
+      }
+      ctx.print(stdin.lines);
+    },
+  },
+
+  /* ── navegación / acciones (repintan el viewport) ────────────────── */
+  {
+    name: "next",
+    summary: "página siguiente del índice",
+    run: (_args, _stdin, ctx) => {
+      const pages = Math.max(1, Math.ceil(ctx.session.lastIndexRecords.length / ctx.session.pageSize));
+      ctx.session.page = Math.min(ctx.session.page + 1, pages - 1);
+      showIndex(ctx, ctx.session.lastIndexRecords);
+    },
+  },
+  {
+    name: "prev",
+    aliases: ["previous"],
+    summary: "página anterior del índice",
+    run: (_args, _stdin, ctx) => {
+      ctx.session.page = Math.max(ctx.session.page - 1, 0);
+      showIndex(ctx, ctx.session.lastIndexRecords);
+    },
+  },
+  {
+    name: "back",
+    summary: "vuelve al índice",
+    run: (_args, _stdin, ctx) => {
+      const links = ctx.session.lastIndexRecords.length ? ctx.session.lastIndexRecords : activeRecords(ctx);
+      showIndex(ctx, links);
+    },
+  },
+  {
+    name: "unfilter",
+    summary: "quita el filtro de tag",
+    run: (_args, _stdin, ctx) => {
+      ctx.session.tag = null;
+      ctx.session.page = 0;
+      showIndex(ctx, ctx.vfs.records());
+    },
+  },
+  {
+    name: "open",
+    summary: "abre un artículo (open <id>) o el original (open --external <id>)",
+    run: (args, _stdin, ctx) => {
+      const { positionals, flags } = parseArgs(args, ["external"]);
+      const link = resolveOrThrow(ctx, positionals[0], "open");
+      if (flags.external) {
+        ctx.fx.openExternal(link.url);
+        ctx.print([`abriendo ${link.url}`]);
+        return;
+      }
+      ctx.display({ view: "article", link });
+    },
+  },
+  {
+    name: "link",
+    summary: "copia el permalink de un artículo",
+    run: (args, _stdin, ctx) => {
+      const link = resolveOrThrow(ctx, parseArgs(args).positionals[0], "link");
+      const url = linkPermalink(link.id);
+      const ok = ctx.fx.copyToClipboard(url);
+      ctx.print([ok ? `copiado: ${url}` : url]);
+    },
+  },
+  {
+    name: "rm",
+    summary: "borra un artículo de ESTA sesión (en memoria; F5 lo restaura)",
+    run: (args, _stdin, ctx) => {
+      const { positionals } = parseArgs(args);
+      const target = positionals[0];
+      const id = target ? ctx.vfs.resolveId(target) : null;
+      if (!id) throw new Error(`${target ?? "(vacío)"}: No existe el fichero o el directorio`);
+      ctx.vfs.rm(id);
+      ctx.print([`rm: '${id}' eliminado de esta sesión — F5 lo restaura`]);
+      showIndex(ctx, activeRecords(ctx));
+    },
+  },
+  {
+    name: "vi",
+    aliases: ["nano", "edit", "vim"],
+    summary: "edita un artículo en memoria (mini-editor táctil)",
+    run: (args, _stdin, ctx) => {
+      const link = resolveOrThrow(ctx, parseArgs(args).positionals[0], "vi");
+      ctx.fx.openEditor(link.id);
+    },
+  },
+
+  /* ── máquina / efectos ───────────────────────────────────────────── */
+  {
+    name: "scope",
+    summary: "cambia la figura del osciloscopio (scope --help)",
+    run: (args, _stdin, ctx) => {
+      const arg = args[0];
+      if (!arg || arg === "--help" || arg === "-h") {
+        return {
+          kind: "text",
+          lines: ["uso: scope <forma>", `  formas: ${WAVES.join(", ")}`, "  ej: scope sine"],
+        };
+      }
+      if (!WAVES.includes(arg as Waveform)) {
+        return { kind: "text", lines: [`scope: forma desconocida: ${arg}`, "prueba 'scope --help'"] };
+      }
+      ctx.fx.setWave(arg as Waveform);
+      ctx.fx.ping();
+      return { kind: "text", lines: [`scope: traza → ${arg}`] };
+    },
+  },
+  {
+    name: "crt",
+    summary: "enciende / apaga el tubo (crt on|off)",
+    run: (args, _stdin, ctx) => {
+      const sub = args[0];
+      if (sub === "on") {
+        ctx.fx.setCrt(true);
+        return { kind: "text", lines: ["crt: tubo encendido"] };
+      }
+      if (sub === "off") {
+        ctx.fx.setCrt(false);
+        return { kind: "text", lines: ["crt: apagando…"] };
+      }
+      return { kind: "text", lines: ["uso: crt <on|off>"] };
+    },
+  },
+  {
+    name: "reboot",
+    aliases: ["reset-machine"],
+    summary: "reinicia la máquina (re-arranca el boot)",
+    run: (_args, _stdin, ctx) => {
+      ctx.fx.reboot();
+    },
+  },
+  {
+    name: "soulkiller",
+    summary: "··· no lo ejecutes ···",
+    run: (_args, _stdin, ctx) => {
+      ctx.fx.soulkiller();
+      return { kind: "text", lines: ["[SOULKILLER] enganchando construct… no cierres los ojos."] };
+    },
+  },
+
+  /* ── consola ─────────────────────────────────────────────────────── */
+  {
+    name: "clear",
+    aliases: ["cls"],
+    summary: "limpia la consola",
+    run: (_args, _stdin, ctx) => {
+      ctx.clearScreen();
+    },
+  },
+  {
+    name: "history",
+    summary: "historial de órdenes de esta sesión",
+    run: (_args, _stdin, ctx) => ({
+      kind: "text",
+      lines: ctx.session.history.length
+        ? ctx.session.history.map((h, i) => `${String(i + 1).padStart(4, " ")}  ${h}`)
+        : ["(historial vacío)"],
+    }),
+  },
+];
+
+/** Stream vacío de texto (helper para tests/consumidores). */
+export const EMPTY_TEXT: Stream = { kind: "text", lines: [] };
