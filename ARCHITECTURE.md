@@ -107,7 +107,12 @@ Bearer incorrecto → `401`.
 - **Auditoría**: suite e2e read-only `server/tests/e2e-security.test.ts` (gated por
   `MIKOSHI_LINKS_E2E_URL`; `bun run test:e2e[:local]`) que verifica todo lo anterior
   contra el deploy real o un server local en modo producción. Unit del hardening en
-  `server/tests/security.test.ts`.
+  `server/tests/security.test.ts`; guardia de boundary en `server/tests/boundary.test.ts`.
+
+> Esta suite (`server/tests/{security,e2e-security,boundary}.test.ts` +
+> `scripts/e2e-local.sh`) es la **implementación de referencia push-only** citada por
+> `mikoshi/docs/design/extensions-platform.md` § "Auditoría de seguridad de la
+> extensión". Otras extensiones push-only deberían copiar este patrón.
 
 ## Skill bundleado (`mikoshi/skills/links/`)
 
