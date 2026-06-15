@@ -36,10 +36,8 @@ export interface OsRuntime {
   rev: number;
 }
 
-const INTRO: ConsoleLine[] = [
-  { kind: "sys", text: "mikoshi OS — sesión efímera en RAM (F5 reinicia el estado)" },
-  { kind: "sys", text: "escribe 'help' · tuberías: article-index | filter --tag tool | display" },
-];
+// La consola arranca limpia (sin instrucciones de uso); `help` las muestra.
+const INTRO: ConsoleLine[] = [];
 
 export function useOsRuntime(fx: HostEffects): OsRuntime {
   const [ready, setReady] = useState(false);
