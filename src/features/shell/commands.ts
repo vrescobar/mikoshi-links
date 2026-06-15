@@ -80,8 +80,8 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "whoami",
-    summary: "identidad de la sesión",
-    run: () => ({ kind: "text", lines: ["johnny@mikoshi.arasaka"] }),
+    summary: "usuario de la sesión",
+    run: () => ({ kind: "text", lines: ["johnny"] }),
   },
   {
     name: "id",
