@@ -60,6 +60,7 @@ export function Console({
   // fuera) la mantiene plegada.
   const [expanded, setExpanded] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const localRef = useRef<HTMLInputElement>(null);
   const ref = inputRef ?? localRef;
 
@@ -69,6 +70,17 @@ export function Console({
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [lines, expanded]);
+
+  // Se pliega SÓLO al hacer click FUERA de la caja (no al hacer click dentro
+  // para, p. ej., seleccionar texto). Estilo Quake con foco "pegajoso".
+  useEffect(() => {
+    if (!expanded) return;
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setExpanded(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [expanded]);
 
   const submit = useCallback(() => {
     const raw = input;
@@ -115,7 +127,7 @@ export function Console({
   }
 
   return (
-    <div class={`${styles.console} ${expanded ? styles.expanded : styles.collapsed}`}>
+    <div ref={rootRef} class={`${styles.console} ${expanded ? styles.expanded : styles.collapsed}`}>
       {/* scrollback (desplegado): histórico + salidas */}
       <div class={styles.scroll} ref={scrollRef} role="log" aria-live="polite" aria-label="salida de la consola">
         {lines.map((l, i) => (
@@ -141,7 +153,7 @@ export function Console({
           onMouseDown={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (expanded) ref.current?.blur();
+            if (expanded) setExpanded(false);
             else ref.current?.focus();
           }}
           title={expanded ? "Plegar la shell" : "Desplegar la shell"}
@@ -162,7 +174,6 @@ export function Console({
             onInput={(e) => setInput((e.target as HTMLInputElement).value)}
             onKeyDown={onKeyDown}
             onFocus={() => setExpanded(true)}
-            onBlur={() => setExpanded(false)}
             spellcheck={false}
             autocomplete="off"
             autocorrect="off"
