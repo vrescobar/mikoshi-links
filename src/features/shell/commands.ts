@@ -81,7 +81,15 @@ export const COMMANDS: Command[] = [
   {
     name: "whoami",
     summary: "identidad de la sesión",
-    run: () => ({ kind: "text", lines: ["johnny@mikoshi"] }),
+    run: () => ({ kind: "text", lines: ["johnny@mikoshi.arasaka"] }),
+  },
+  {
+    name: "id",
+    summary: "uid/gid de la sesión",
+    run: () => ({
+      kind: "text",
+      lines: ["uid=1988(johnny) gid=1988(silverhand) groups=netfeed,arasaka,nomad"],
+    }),
   },
   {
     name: "hostname",
