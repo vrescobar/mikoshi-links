@@ -10,7 +10,7 @@
 // Portado de ~/projects/mikoshi-design/src/components/console/ConsoleFrame.tsx
 // (React → Preact). Sin el <NoiseOverlay> interno del original: el grano global
 // lo pinta App.
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { NeonSign } from "./NeonSign";
@@ -46,6 +46,9 @@ export interface ConsoleFrameProps {
   crt?: boolean;
   /** Botón de encendido del tubo (animación clásica on/off). Defecto true. */
   powerToggle?: boolean;
+  /** Ref al contenedor con scroll (la "pantalla"): permite a la app embebida
+   *  hacer scroll-to-top al pasar de página o abrir una ficha. */
+  bodyRef?: RefObject<HTMLDivElement>;
   class?: string;
 }
 
@@ -61,6 +64,7 @@ export function ConsoleFrame({
   fullscreen = true,
   crt = true,
   powerToggle = true,
+  bodyRef,
   class: className,
 }: ConsoleFrameProps) {
   const reduced = useReducedMotion();
@@ -163,7 +167,7 @@ export function ConsoleFrame({
           </header>
         )}
 
-        <div class={styles.body}>{children}</div>
+        <div class={styles.body} ref={bodyRef}>{children}</div>
 
         {footer != null && <div class={styles.footer}>{footer}</div>}
 

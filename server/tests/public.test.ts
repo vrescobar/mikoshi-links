@@ -94,6 +94,34 @@ describe("GET /api/links/all", () => {
   });
 });
 
+describe("GET /api/links/:id", () => {
+  it("devuelve la ficha de un enlace con toda la metadata y tags", async () => {
+    const { app, auth } = adminApp();
+    await seed(app, auth);
+    const all = (await (await app.request("/api/links/all")).json()) as {
+      links: { id: string; title: string }[];
+    };
+    const target = all.links.find((l) => l.title === "primero")!;
+    const res = await app.request(`/api/links/${target.id}`);
+    expect(res.status).toBe(200);
+    const { link } = (await res.json()) as {
+      link: { id: string; title: string; createdAt: string; updatedAt: string; tags: { label: string }[] };
+    };
+    expect(link.id).toBe(target.id);
+    expect(link.title).toBe("primero");
+    expect(typeof link.createdAt).toBe("string");
+    expect(typeof link.updatedAt).toBe("string");
+    expect(link.tags.map((t) => t.label).sort()).toEqual(["AI", "Rust"]);
+  });
+
+  it("404 con cuerpo JSON si el id no existe", async () => {
+    const { app } = adminApp();
+    const res = await app.request("/api/links/no-such-id");
+    expect(res.status).toBe(404);
+    expect((await res.json()) as unknown).toEqual({ error: "not_found" });
+  });
+});
+
 describe("GET /feed.xml", () => {
   it("devuelve RSS 2.0 con los enlaces como items", async () => {
     const { app, auth } = adminApp();

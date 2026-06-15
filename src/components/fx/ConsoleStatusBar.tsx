@@ -29,9 +29,10 @@ export interface ConsoleStatusBarProps {
   hints?: ComponentChildren;
   /**
    * Osciloscopio de cola. `true` para los valores por defecto, o un objeto para
-   * elegir la traza. Pasar nada / `false` para omitirlo.
+   * elegir la traza. `ping` es un nonce: al cambiar, la traza pega un latigazo
+   * (señal de "han entrado datos nuevos"). Pasar nada / `false` para omitirlo.
    */
-  scope?: boolean | { wave?: Waveform; tone?: "accent" | "ok" | "danger" | "tertiary" };
+  scope?: boolean | { wave?: Waveform; tone?: "accent" | "ok" | "danger" | "tertiary"; ping?: number };
   class?: string;
 }
 
@@ -72,7 +73,13 @@ export function ConsoleStatusBar({
           {hints != null && <span class={styles.hints}>{hints}</span>}
           {scopeCfg && (
             <span class={styles.scope} aria-hidden="true">
-              <Oscilloscope height={26} grid={false} tone={scopeCfg.tone ?? "ok"} wave={scopeCfg.wave ?? "pulse"} />
+              <Oscilloscope
+                height={26}
+                grid={false}
+                tone={scopeCfg.tone ?? "ok"}
+                wave={scopeCfg.wave ?? "pulse"}
+                ping={scopeCfg.ping}
+              />
             </span>
           )}
         </div>

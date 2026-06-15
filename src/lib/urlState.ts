@@ -21,13 +21,19 @@ export function readUrlState(): FeedUrlState {
   };
 }
 
-/** Escribe q/tag/page en la URL sin ensuciar el historial (replaceState). */
-export function writeUrlState(s: { q: string; tag: string | null; page: number }): void {
+/** Escribe el estado en la URL sin ensuciar el historial (replaceState). Si
+ *  `link` está presente, la vista es la FICHA dedicada y la URL colapsa a
+ *  `?link=id` (la portada — q/tag/page — se omite). */
+export function writeUrlState(s: { q: string; tag: string | null; page: number; link?: string | null }): void {
   if (typeof window === "undefined") return;
   const p = new URLSearchParams();
-  if (s.q) p.set("q", s.q);
-  if (s.tag) p.set("tag", s.tag);
-  if (s.page > 0) p.set("page", String(s.page + 1));
+  if (s.link) {
+    p.set("link", s.link);
+  } else {
+    if (s.q) p.set("q", s.q);
+    if (s.tag) p.set("tag", s.tag);
+    if (s.page > 0) p.set("page", String(s.page + 1));
+  }
   const qs = p.toString();
   window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
 }

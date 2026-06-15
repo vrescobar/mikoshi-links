@@ -387,12 +387,30 @@
   color: var(--mks-text-muted);
 }
 
+/* El resumen es un BOTÓN: al pulsar el texto de la descripción se abre la ficha
+   dedicada (objetivo táctil amplio, clave en móvil). El título sigue yendo a la
+   web. Reseteamos los estilos de botón para que lea como un párrafo. */
 .summary {
+  display: block;
+  width: 100%;
   margin: 0;
+  padding: 0;
+  text-align: left;
+  font-family: var(--mks-font-mono);
   font-size: var(--mks-text-2xs);
   line-height: 1.55;
   color: var(--mks-text-muted);
   max-width: 76ch;
+  background: none;
+  border: none;
+  appearance: none;
+  cursor: pointer;
+  transition: color var(--mks-dur-fast) var(--mks-ease),
+    text-shadow var(--mks-dur-fast) var(--mks-ease);
+}
+.summary:hover {
+  color: var(--mks-text);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--mks-accent) 30%, transparent);
 }
 
 /* fila de meta por enlace: fecha de compartición + tags */
@@ -404,12 +422,54 @@
   margin-top: 4px;
 }
 
+/* la fecha es un BOTÓN: abre la ficha dedicada (el título va a la web). */
 .linkDate {
+  font-family: var(--mks-font-mono);
   font-size: var(--mks-text-2xs);
   letter-spacing: var(--mks-tracking-wide);
   color: var(--mks-text-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--mks-radius-sm);
+  padding: 1px 6px;
+  cursor: pointer;
+  transition: color var(--mks-dur-fast) var(--mks-ease),
+    border-color var(--mks-dur-fast) var(--mks-ease),
+    text-shadow var(--mks-dur-fast) var(--mks-ease);
+}
+.linkDate:hover {
+  color: var(--mks-accent);
+  border-color: var(--mks-accent-line);
+}
+.dateGlyph {
+  color: var(--mks-accent);
+  opacity: 0.8;
+}
+.linkDate:hover .dateGlyph {
+  text-shadow: 0 0 6px var(--mks-accent-glow);
+}
+
+/* afford "◳ ficha": abre la ficha dedicada (mismo destino que la fecha) */
+.fichaBtn {
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-wide);
+  text-transform: uppercase;
+  color: var(--mks-text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--mks-radius-sm);
+  padding: 1px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--mks-dur-fast) var(--mks-ease),
+    border-color var(--mks-dur-fast) var(--mks-ease);
+}
+.fichaBtn:hover {
+  color: var(--mks-tertiary, var(--mks-accent));
+  border-color: color-mix(in srgb, var(--mks-tertiary, var(--mks-accent)) 55%, transparent);
 }
 
 .tags {
@@ -556,6 +616,304 @@
   92% { transform: translateX(-0.5px); }
 }
 
+/* ═══════════ pager inferior (tras scroll) ═══════════ */
+
+.bottomNav {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mks-space-3);
+  padding-top: var(--mks-space-3);
+}
+
+.bottomRule {
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  text-transform: uppercase;
+  color: var(--mks-text-muted);
+  opacity: 0.7;
+}
+
+/* el pager de abajo se centra (el de arriba comparte fila con la búsqueda) */
+.dayNavBottom {
+  justify-content: center;
+}
+
+/* ═══════════ barrido de refresco del tubo (cambio de página) ═══════════
+   Un destello que recorre el contenido al cargar nuevas entradas, dentro del
+   área de la pantalla CRT. Decorativo, nunca intercepta input. */
+.reloadFlash {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+.reloadFlash::before {
+  content: "";
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  height: 42%;
+  top: -45%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--mks-accent) 8%, transparent) 38%,
+    color-mix(in srgb, var(--mks-accent) 26%, transparent) 50%,
+    color-mix(in srgb, var(--mks-accent) 8%, transparent) 62%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 10px var(--mks-accent-glow));
+  /* En reposo INVISIBLE; la opacidad va dentro del keyframe y NO usamos
+     fill-mode, así al terminar el barrido no queda ninguna franja pegada. */
+  opacity: 0;
+  animation: reload-sweep 640ms var(--mks-ease-cine);
+}
+/* breve "sobre-tensión" de brillo de toda la pantalla, sincronizada al barrido */
+.reloadFlash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 80% at 50% 0%, var(--mks-accent-tint), transparent 70%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: reload-surge 640ms var(--mks-ease);
+}
+
+@keyframes reload-sweep {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(320%);
+    opacity: 0;
+  }
+}
+@keyframes reload-surge {
+  0% {
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ═══════════ FICHA dedicada (dossier de un enlace) ═══════════ */
+
+.detail {
+  --cols: 2.8rem minmax(0, 1fr);
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mks-space-5);
+  padding: var(--mks-space-6) var(--mks-space-4);
+  font-family: var(--mks-font-mono);
+  color: var(--mks-text);
+}
+
+.detailBar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--mks-space-3);
+}
+
+.backBtn {
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  text-transform: uppercase;
+  color: var(--mks-accent);
+  background: var(--mks-bg-surface);
+  border: 1px solid var(--mks-accent-line);
+  border-radius: var(--mks-radius-sm);
+  padding: 5px 12px;
+  cursor: pointer;
+  transition: box-shadow var(--mks-dur-fast) var(--mks-ease),
+    border-color var(--mks-dur-fast) var(--mks-ease),
+    text-shadow var(--mks-dur-fast) var(--mks-ease);
+}
+.backBtn:hover {
+  box-shadow: 0 0 8px var(--mks-accent-glow), inset 0 0 8px var(--mks-accent-tint-2);
+  text-shadow: 0 0 6px var(--mks-accent-glow);
+}
+
+.detailKbd {
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  text-transform: uppercase;
+  color: var(--mks-text-muted);
+  border: 1px solid var(--mks-border-strong);
+  border-radius: var(--mks-radius-sm);
+  padding: 2px 6px;
+}
+
+/* la tarjeta del dossier: misma chapa neón que la tabla del feed */
+.dossier {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mks-space-5);
+  background: color-mix(in srgb, var(--mks-bg-surface) 86%, transparent);
+  border: 1px solid var(--mks-accent-line);
+  border-radius: var(--mks-radius-lg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mks-accent) 12%, transparent),
+    inset 0 0 80px rgba(0, 0, 0, 0.45), var(--mks-shadow-soft);
+  padding: var(--mks-space-6);
+  /* entra con el verbo COLD BOOT (igual cadencia que las filas del feed) */
+  animation: global(mks-cascade-in) var(--mks-dur-cine-fast) var(--mks-ease-cine) both;
+}
+
+.dossierHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mks-space-3);
+  padding-bottom: var(--mks-space-5);
+  border-bottom: 1px solid var(--mks-accent-line);
+}
+
+.dossierEyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--mks-space-2);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  text-transform: uppercase;
+  color: var(--mks-text-muted);
+}
+.dossierDomain {
+  color: var(--mks-accent);
+}
+.dossierIdx {
+  font-variant-numeric: tabular-nums;
+}
+
+.dossierTitle {
+  margin: 0;
+  font-size: var(--mks-text-2xl, var(--mks-text-xl));
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--mks-text-strong);
+  text-shadow: 0 0 12px var(--mks-accent-glow);
+}
+
+.openExt {
+  align-self: flex-start;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-sm);
+  letter-spacing: var(--mks-tracking-wide);
+  text-transform: uppercase;
+  color: var(--mks-bg);
+  background: var(--mks-accent);
+  border: 1px solid var(--mks-accent);
+  border-radius: var(--mks-radius-sm);
+  padding: 7px 16px;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 0 0 10px -2px var(--mks-accent-glow);
+  transition: box-shadow var(--mks-dur-fast) var(--mks-ease),
+    transform var(--mks-dur-fast) var(--mks-ease);
+}
+.openExt:hover {
+  box-shadow: 0 0 16px var(--mks-accent-glow);
+  transform: translateY(-1px);
+}
+
+.dossierSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mks-space-3);
+}
+
+.dossierLabel {
+  margin: 0;
+  font-size: var(--mks-text-2xs);
+  font-weight: 600;
+  letter-spacing: var(--mks-tracking-hud);
+  text-transform: uppercase;
+  color: var(--mks-accent);
+  opacity: 0.85;
+}
+
+.dossierSummary {
+  margin: 0;
+  font-size: var(--mks-text-sm);
+  line-height: 1.7;
+  color: var(--mks-text);
+  max-width: 76ch;
+}
+
+/* rejilla de metadata: pares clave/valor, dos columnas si caben */
+.metaGrid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 1px;
+  background: var(--mks-border);
+  border: 1px solid var(--mks-border);
+  border-radius: var(--mks-radius-md);
+  overflow: hidden;
+}
+.metaCell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--mks-space-3);
+  background: color-mix(in srgb, var(--mks-bg-surface) 92%, transparent);
+}
+.metaCellKey {
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  text-transform: uppercase;
+  color: var(--mks-text-muted);
+}
+.metaCellVal {
+  margin: 0;
+  font-size: var(--mks-text-sm);
+  color: var(--mks-text);
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+.urlVal {
+  color: var(--mks-accent);
+  text-decoration: none;
+}
+.urlVal:hover {
+  text-decoration: underline;
+  text-shadow: 0 0 8px var(--mks-accent-glow);
+}
+.idVal {
+  font-size: var(--mks-text-2xs);
+  color: var(--mks-text-muted);
+}
+
+.dossierFoot {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--mks-border);
+  padding-top: var(--mks-space-4);
+}
+
 /* ───────── responsive / mobile ───────── */
 
 @media (max-width: 560px) {
@@ -579,6 +937,19 @@
   .bracketBR {
     width: 12px;
     height: 12px;
+  }
+
+  /* la ficha respira igual que el feed en móvil */
+  .detail {
+    gap: var(--mks-space-4);
+    padding: var(--mks-space-5) var(--mks-space-3);
+  }
+  .dossier {
+    padding: var(--mks-space-4);
+    gap: var(--mks-space-4);
+  }
+  .dossierTitle {
+    font-size: var(--mks-text-xl);
   }
 
   /* En móvil aparece el botón FILTROS y la paleta de tags queda plegada hasta
@@ -626,6 +997,15 @@
     animation: none;
   }
   .tagGroupOpen {
+    animation: none;
+  }
+  /* el barrido de recarga y la entrada del dossier no se renderizan / no animan */
+  .reloadFlash::before,
+  .reloadFlash::after {
+    animation: none;
+    opacity: 0;
+  }
+  .dossier {
     animation: none;
   }
 }

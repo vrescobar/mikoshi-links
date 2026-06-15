@@ -19,9 +19,12 @@ interface CommandPaletteProps {
   onClose: () => void;
   /** Corpus donde buscar: TODOS los enlaces de la BD (no sólo el día visible). */
   links: LinkItem[];
+  /** Abre la FICHA dedicada del enlace elegido (no la web externa): el usuario
+   *  llega a toda la metadata desde la búsqueda. */
+  onSelect: (id: string) => void;
 }
 
-export function CommandPalette({ open, onClose, links }: CommandPaletteProps) {
+export function CommandPalette({ open, onClose, links, onSelect }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
 
@@ -37,7 +40,7 @@ export function CommandPalette({ open, onClose, links }: CommandPaletteProps) {
 
   function go(link: LinkItem) {
     onClose();
-    window.open(link.url, "_blank", "noopener,noreferrer");
+    onSelect(link.id);
   }
 
   function handleKey(e: KeyboardEvent) {
@@ -101,7 +104,7 @@ export function CommandPalette({ open, onClose, links }: CommandPaletteProps) {
         ))}
       </ul>
       <p class={styles.shellHint} aria-hidden="true">
-        {"# ↑/↓ navega · INTRO abre · ESC aborta"}
+        {"# ↑/↓ navega · INTRO abre la ficha · ESC aborta"}
       </p>
     </Overlay>
   );

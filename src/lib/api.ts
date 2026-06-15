@@ -19,6 +19,12 @@ export interface LinkItem {
   day: string;
   summary: string | null;
   tags: Tag[];
+  /** Metadata bibliográfica (presente en todas las respuestas; la ficha
+   *  dedicada la muestra). Opcional en el tipo por compat con respuestas viejas. */
+  sortRank?: number;
+  /** ISO-8601 — cuándo se archivó / se actualizó por última vez. */
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface FeedDay {
@@ -45,6 +51,8 @@ export const api = {
     getJson<FeedDay>(`/api/links${day ? `?day=${encodeURIComponent(day)}` : ""}`),
   /** Todas las noticias (todos los días) — para la búsqueda fuzzy global. */
   allLinks: () => getJson<{ links: LinkItem[] }>("/api/links/all"),
+  /** Ficha dedicada de un enlace (toda la metadata). 404 ⇒ lanza. */
+  link: (id: string) => getJson<{ link: LinkItem }>(`/api/links/${encodeURIComponent(id)}`),
   tags: () => getJson<{ tags: Tag[] }>("/api/tags"),
   stats: () => getJson<Stats>("/api/stats"),
 };

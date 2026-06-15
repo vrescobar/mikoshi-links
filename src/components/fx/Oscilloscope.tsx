@@ -25,6 +25,12 @@ export interface OscilloscopeProps {
   grid?: boolean;
   /** Alto del canvas en px (defecto 120). El ancho sigue al contenedor. */
   height?: number;
+  /**
+   * Nonce de "ping": cada vez que cambia (p. ej. al pasar de página), la traza
+   * pega un latigazo — sobre-amplitud + sobre-brillo que decae como el fósforo.
+   * Señal visual de que han entrado datos nuevos. Ignorado bajo reduced-motion.
+   */
+  ping?: number;
   class?: string;
 }
 
@@ -70,10 +76,13 @@ interface PaintOpts {
   grid: boolean;
   /** Atenúa el frame anterior (persistencia de fósforo) vs. borrado duro. */
   fade: boolean;
+  /** Latigazo del ping (0 = en reposo): sobre-amplitud + sobre-brillo. */
+  boost: number;
 }
 
 function paint(ctx: CanvasRenderingContext2D, o: PaintOpts): void {
   const { w, h, dpr } = o;
+  const boost = o.boost ?? 0;
 
   ctx.globalAlpha = o.fade ? 0.22 : 1;
   ctx.fillStyle = o.bg;
@@ -101,12 +110,14 @@ function paint(ctx: CanvasRenderingContext2D, o: PaintOpts): void {
   }
 
   ctx.strokeStyle = o.trace;
-  ctx.lineWidth = 1.6 * dpr;
+  ctx.lineWidth = (1.6 + boost * 1.4) * dpr;
   ctx.lineJoin = "round";
   ctx.shadowColor = o.trace;
-  ctx.shadowBlur = 8 * dpr;
+  ctx.shadowBlur = (8 + boost * 22) * dpr;
   ctx.beginPath();
-  const toCanvas = (p: Pt): [number, number] => [((p[0] + 1) / 2) * w, h / 2 - p[1] * (h * 0.42)];
+  // El ping sobre-amplifica la traza (hasta ~1.5×) además de sobre-brillarla.
+  const ampY = h * 0.42 * (1 + boost * 0.55);
+  const toCanvas = (p: Pt): [number, number] => [((p[0] + 1) / 2) * w, h / 2 - p[1] * ampY];
   for (let i = 0; i < o.points.length; i++) {
     const p = o.points[i];
     if (!p) continue;
@@ -130,12 +141,16 @@ export function Oscilloscope({
   tone = "accent",
   grid = true,
   height = 120,
+  ping,
   class: className,
 }: OscilloscopeProps) {
   const reduced = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const waveRef = useRef<Waveform>(wave);
   waveRef.current = wave;
+  // Envolvente del ping (0 = reposo). La sube a 1 el efecto de abajo y la
+  // decae el bucle de animación frame a frame.
+  const pingEnvRef = useRef(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -172,7 +187,7 @@ export function Oscilloscope({
     let t = 0;
 
     const base = colors();
-    paint(ctx, { w: canvas.width, h: canvas.height, dpr, points: figurePts(waveRef.current, 0), ...base, grid, fade: false });
+    paint(ctx, { w: canvas.width, h: canvas.height, dpr, points: figurePts(waveRef.current, 0), ...base, grid, fade: false, boost: 0 });
 
     if (reduced) {
       return () => {
@@ -182,6 +197,7 @@ export function Oscilloscope({
     }
 
     const frame = () => {
+      const env = pingEnvRef.current;
       paint(ctx, {
         w: canvas.width,
         h: canvas.height,
@@ -190,7 +206,10 @@ export function Oscilloscope({
         ...colors(),
         grid,
         fade: true,
+        boost: env,
       });
+      // Decaimiento de fósforo del latigazo (≈400ms a 60fps), con suelo a 0.
+      pingEnvRef.current = env > 0.01 ? env * 0.9 : 0;
       t += 1;
       raf = requestAnimationFrame(frame);
     };
@@ -222,8 +241,21 @@ export function Oscilloscope({
       bg: s.backgroundColor || "rgb(6, 9, 12)",
       grid,
       fade: false,
+      boost: 0,
     });
   }, [reduced, wave, grid]);
+
+  // Cada cambio de `ping` (salvo el montaje) dispara el latigazo. El bucle de
+  // animación lo lee de pingEnvRef y lo decae. Bajo reduced-motion no hay bucle,
+  // así que el ping se ignora (coherente con la preferencia del usuario).
+  const pingMounted = useRef(false);
+  useEffect(() => {
+    if (!pingMounted.current) {
+      pingMounted.current = true;
+      return;
+    }
+    if (!reduced) pingEnvRef.current = 1;
+  }, [ping, reduced]);
 
   return (
     <canvas

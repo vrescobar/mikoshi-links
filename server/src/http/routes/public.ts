@@ -6,6 +6,8 @@
 //                              Sin `day` → el día más reciente con contenido.
 //   GET /api/links/all       → { links: LinkWithTags[] } (TODOS los días) — la
 //                              búsqueda fuzzy global del cliente (palette Ctrl+K).
+//   GET /api/links/:id       → { link: LinkWithTags } | 404 — ficha dedicada de
+//                              un enlace (toda la metadata: fechas, resumen, tags).
 //   GET /api/tags            → { tags: Tag[] } (paleta completa, para chips).
 //   GET /api/stats           → { links: number, days: number } (boot sequence).
 //
@@ -13,7 +15,7 @@
 // el set del día; la palette Ctrl+K usa /api/links/all (toda la BD).
 import type { Hono } from "hono";
 import type { Db } from "../../../db";
-import { listDays, getFeed, listAllLinks, countStats } from "../../persistence/linksRepo";
+import { listDays, getFeed, listAllLinks, getLink, countStats } from "../../persistence/linksRepo";
 import { listTags } from "../../persistence/tagsRepo";
 import { buildRssXml, FEED_LIMIT } from "../feed";
 
@@ -23,6 +25,15 @@ export function registerPublicRoutes(app: Hono, db: Db): void {
   // Nota: registrar /api/links/all ANTES de /api/links no es necesario en Hono
   // (rutas exactas distintas), pero se deja explícito por claridad.
   app.get("/api/links/all", (c) => c.json({ links: listAllLinks(db) }));
+
+  // Ficha dedicada de un enlace. Va DESPUÉS de /api/links/all para que la ruta
+  // estática gane al patrón :id (Hono prioriza estáticas, pero lo dejamos
+  // explícito). 404 con cuerpo JSON si el id no existe.
+  app.get("/api/links/:id", (c) => {
+    const link = getLink(db, c.req.param("id"));
+    if (!link) return c.json({ error: "not_found" }, 404);
+    return c.json({ link });
+  });
 
   app.get("/api/links", (c) => {
     const day = c.req.query("day") ?? null;
