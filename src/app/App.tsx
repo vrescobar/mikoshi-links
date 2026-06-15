@@ -5,12 +5,12 @@
 import { NetFeed } from "../features/feed/NetFeed";
 import { NoiseOverlay } from "../components/fx/NoiseOverlay";
 import { ShellProvider } from "../features/shell/MikoshiShell";
-import { BootGate } from "./BootGate";
 import styles from "./App.module.css";
 
 export function App() {
-  // ShellProvider envuelve TODO: posee el easter egg (overlay-terminal + Matrix)
-  // y orquesta los efectos que consumen ConsoleFrame (power) y BootGate (reboot).
+  // ShellProvider envuelve TODO: posee el "OS" (runtime + VFS + Matrix) y orquesta
+  // los efectos que consumen ConsoleFrame (power) y la Máquina (boot dentro del
+  // tubo). El boot ya NO es un overlay a viewport: vive dentro del CRT (NetFeed).
   return (
     <ShellProvider>
       <div class={styles.page}>
@@ -19,7 +19,6 @@ export function App() {
       {/* Scanlines CRT a pantalla COMPLETA (toda la web, no sólo el tubo). */}
       <div class={styles.crtLines} aria-hidden="true" />
       <NoiseOverlay />
-      <BootGate />
     </ShellProvider>
   );
 }

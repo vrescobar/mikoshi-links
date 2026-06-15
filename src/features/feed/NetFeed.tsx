@@ -12,12 +12,14 @@ import { useReducedMotion } from "../../lib/useReducedMotion";
 import { useKeyboardShortcut } from "../../lib/useKeyboardShortcut";
 import { ConsoleFrame } from "../../components/fx/ConsoleFrame";
 import type { Waveform } from "../../components/fx/Oscilloscope";
+import type { BootLine } from "../../components/fx/BootSequence";
 import { CommandPalette } from "../../components/fx/CommandPalette";
 import { NeonSign, type NeonFlicker } from "../../components/fx/NeonSign";
 import { GlitchText, type GlitchTrigger } from "../../components/fx/GlitchText";
 import { Favicon } from "../../components/Favicon";
 import { useShell } from "../shell/MikoshiShell";
 import { Console } from "../shell/Console";
+import { BootScreen } from "../shell/BootScreen";
 import styles from "./NetFeed.module.css";
 
 const BRAND = "Netfeed Salmorejo";
@@ -73,7 +75,7 @@ function fmtTs(iso: string): string {
 export function NetFeed() {
   const reduced = useReducedMotion();
   // El OS es la fuente de verdad: la vista, la consola y el corpus salen de aquí.
-  const { dispatch, viewIntent, consoleLines, clearConsole, scopeOverride, corpus, tags, osReady, osError, rev } =
+  const { dispatch, viewIntent, consoleLines, clearConsole, scopeOverride, corpus, tags, osReady, osError, rev, bootReplay } =
     useShell();
 
   // Estado puramente local de la GUI (no afecta a la shell).
@@ -84,6 +86,26 @@ export function NetFeed() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const consoleInputRef = useRef<HTMLInputElement>(null);
+
+  // ───────── la Máquina: el CRT es el monitor; el boot vive DENTRO del tubo ─────
+  // booting = arrancando (pantalla de boot sobre el viewport). Encender el tubo
+  // arranca; apagarlo mata la pantalla. reboot/soulkiller re-arrancan (bootReplay).
+  const [booting, setBooting] = useState(true);
+  const [extraLines, setExtraLines] = useState<BootLine[]>([]);
+  const lastReplayTok = useRef(0);
+  useEffect(() => {
+    if (!bootReplay || bootReplay.token === lastReplayTok.current) return;
+    lastReplayTok.current = bootReplay.token;
+    setExtraLines(bootReplay.extraLines);
+    setBooting(true);
+  }, [bootReplay]);
+  const onPowerChange = useCallback((on: boolean) => {
+    if (on) setBooting(true);
+  }, []);
+  const onBootDone = useCallback(() => {
+    setBooting(false);
+    setExtraLines([]);
+  }, []);
 
   const focusConsole = useCallback(() => consoleInputRef.current?.focus(), []);
   useKeyboardShortcut("`", focusConsole, { skipWhenTyping: true });
@@ -352,6 +374,8 @@ export function NetFeed() {
           ariaLabel: "Abrir panel de búsqueda (Ctrl+K)",
         }}
         footer={consoleFooter}
+        onPowerChange={onPowerChange}
+        overlay={booting ? <BootScreen extraLines={extraLines} onDone={onBootDone} /> : null}
       >
         {viewingDetail ? (
           renderDetail()

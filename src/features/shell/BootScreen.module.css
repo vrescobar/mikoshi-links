@@ -1,9 +1,9 @@
-/* BootGate — pantalla de arranque a viewport completo (sobre toda la app). */
+/* BootScreen — capa de arranque DENTRO del tubo (absoluta, llena el CRT). */
 
-.screen {
-  position: fixed;
+.boot {
+  position: absolute;
   inset: 0;
-  z-index: 200;
+  z-index: 6;
   background:
     radial-gradient(120% 90% at 50% 0%, var(--mks-accent-tint), transparent 60%),
     var(--mks-bg);
@@ -14,8 +14,6 @@
   cursor: pointer;
   overflow-y: auto;
   box-shadow: inset 0 0 160px rgba(0, 0, 0, 0.6);
-  /* Scanlines sutiles para vender el tubo durante el arranque. */
-  background-blend-mode: normal;
   animation: global(mks-fade-up) 0.2s ease-out both;
 }
 
@@ -34,36 +32,27 @@
 }
 
 .skip {
-  position: fixed;
-  bottom: var(--mks-space-5);
-  right: var(--mks-space-5);
+  position: absolute;
+  bottom: var(--mks-space-4);
+  right: var(--mks-space-4);
   font-family: var(--mks-font-mono);
-  font-size: var(--mks-text-2xs);
-  letter-spacing: var(--mks-tracking-hud);
-  text-transform: uppercase;
+  font-size: var(--mks-text-sm);
   color: var(--mks-text-muted);
-  background: var(--mks-frame-bg-chip-idle);
-  border: 1px solid var(--mks-border-strong);
+  background: transparent;
+  border: 1px solid var(--mks-border);
   border-radius: var(--mks-radius-sm);
-  padding: 4px 10px;
+  padding: var(--mks-space-1) var(--mks-space-3);
   cursor: pointer;
-  transition: color var(--mks-dur-fast) var(--mks-ease),
-    border-color var(--mks-dur-fast) var(--mks-ease);
 }
-.skip:hover {
+
+.skip:hover,
+.skip:focus-visible {
   color: var(--mks-accent);
   border-color: var(--mks-accent-line);
 }
 
-@media (max-width: 560px) {
-  .skip {
-    bottom: var(--mks-space-3);
-    right: var(--mks-space-3);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .screen {
+  .boot {
     animation: none;
   }
 }

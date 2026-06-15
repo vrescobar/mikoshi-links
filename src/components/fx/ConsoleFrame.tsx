@@ -41,6 +41,12 @@ export interface ConsoleFrameProps {
   command?: { label?: string; onTrigger: () => void; ariaLabel?: string };
   /** Línea de estado / REPL inferior — típicamente un <ConsoleStatusBar>. */
   footer?: ComponentChildren;
+  /** Capa que cubre la pantalla DENTRO del tubo (p. ej. el boot). Se oculta
+   *  cuando el tubo está apagado. */
+  overlay?: ComponentChildren;
+  /** Notifica cuando el encendido del tubo cambia (⏻ o la orden crt). La Máquina
+   *  lo usa para arrancar el boot al encender. */
+  onPowerChange?: (on: boolean) => void;
   /** Estira al alto del viewport (menos la banda decoradora). Defecto true. */
   fullscreen?: boolean;
   /** Renderiza la capa CRT scanline / viñeta / glare (defecto true). */
@@ -62,6 +68,8 @@ export function ConsoleFrame({
   meta,
   command,
   footer,
+  overlay,
+  onPowerChange,
   fullscreen = true,
   crt = true,
   powerToggle = true,
@@ -93,10 +101,15 @@ export function ConsoleFrame({
     // Sólo al montar (turn-on inicial). Los toggles los gestiona el efecto de abajo.
   }, []);
 
+  // Notifica el cambio de encendido (la Máquina arranca el boot al encender).
+  const onPowerChangeRef = useRef(onPowerChange);
+  onPowerChangeRef.current = onPowerChange;
+
   // Transición al alternar el botón de encendido (ignora el montaje vía prev).
   useEffect(() => {
     if (prev.current === powered) return;
     prev.current = powered;
+    onPowerChangeRef.current?.(powered);
     if (reduced) {
       setPhase(powered ? "on" : "off");
       return;
@@ -184,6 +197,9 @@ export function ConsoleFrame({
         <div class={styles.body} ref={bodyRef}>{children}</div>
 
         {footer != null && <div class={styles.footer}>{footer}</div>}
+
+        {/* Capa de pantalla (boot) DENTRO del tubo; oculta con el tubo apagado. */}
+        {overlay != null && phase !== "off" && <div class={styles.overlay}>{overlay}</div>}
 
         {crt && <div class={styles.scan} aria-hidden="true" />}
       </div>
