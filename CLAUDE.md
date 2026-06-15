@@ -77,3 +77,27 @@ DEPLOYMENT.md, Parte C).
 skill de escritura, seed de dev y portada NetFeed con FX). Pendiente: épica G
 (deploy vía mikoshi-stack / ext-install) y activación del wiring remoto. El
 backlog por épicas está en [`TASKS.md`](TASKS.md).
+
+### NetFeed Shell — "la shell ES la web" (`src/features/shell/`)
+
+La portada es un **fat-client tipo terminal cyberpunk**: el CRT es el monitor de
+una sola máquina (boot dentro del tubo, encender=arrancar, apagar=pantalla
+muerta) y **cada interacción es un comando**. Arquitectura, toda en
+`src/features/shell/` y auditable:
+
+- `types.ts` — Stream tipado, ViewIntent, Command, CmdCtx, Session, Vfs, HostEffects.
+- `vfs.ts` — filesystem virtual montado desde `api.allLinks` con **overlay de
+  mutación EN RAM** (`rm`/`patch`); `/feed/<día>/<id>.{json,md}`, `/etc/*`, `/home/*`.
+- `kernel.ts` — tokenizer (comillas + `|`), parser de flags y ejecutor de pipelines.
+- `commands.ts` — registro de órdenes (añadir una = una entrada aquí).
+- `osRuntime.ts` — `useOsRuntime`: carga corpus, `dispatch(cmd)`, viewIntent,
+  consola, sync de URL/popstate, read/saveMarkdown.
+- `MikoshiShell.tsx` — `ShellProvider`/`useShell`: HostEffects + Matrix + editor +
+  orquestación de `soulkiller`.
+- `Console.tsx` (consola TTY inline del footer), `BootScreen.tsx` (boot dentro del
+  tubo), `MiniEditor.tsx` (`vi`/`nano`/`edit` táctil).
+
+🔒 **Regla de oro fat-client:** todo corre en el navegador; sólo se **lee** vía
+`api.ts`; `rm`/`vi` mutan únicamente RAM; **F5 lo restaura**. Cero backend, cero
+persistencia, sin credenciales en el cliente. Tests del motor: `bun test
+./src/features/shell`. Trabajo en la rama `feat/netfeed-shell`.

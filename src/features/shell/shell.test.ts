@@ -261,6 +261,85 @@ describe("runPipeline", () => {
   });
 });
 
+describe("filesystem por comandos", () => {
+  test("cd cambia cwd y pwd lo refleja", async () => {
+    const h = harness();
+    await run(h, "cd /feed");
+    expect(h.ctx.session.cwd).toBe("/feed");
+    await run(h, "pwd");
+    expect(h.prints).toContain("/feed");
+  });
+  test("stat de un directorio", async () => {
+    const h = harness();
+    await run(h, "stat /feed");
+    expect(h.prints.join("\n")).toContain("directorio");
+  });
+  test("tree lista el árbol", async () => {
+    const h = harness();
+    await run(h, "tree /");
+    expect(h.prints.join("\n")).toContain("etc");
+  });
+});
+
+describe("transformaciones de stream", () => {
+  test("head corta el índice", async () => {
+    const h = harness();
+    await run(h, "article-index | head 2 | display");
+    const last = h.displays.at(-1);
+    if (last?.view === "index") expect(last.links).toHaveLength(2);
+    else throw new Error("esperaba índice");
+  });
+  test("sort ordena por día ascendente", async () => {
+    const h = harness();
+    await run(h, "article-index | sort | display");
+    const last = h.displays.at(-1);
+    if (last?.view === "index") expect(last.links[0]?.id).toBe("d4");
+    else throw new Error("esperaba índice");
+  });
+  test("unfilter limpia el tag", async () => {
+    const h = harness();
+    await run(h, "filter --tag tool | display");
+    await run(h, "unfilter");
+    const last = h.displays.at(-1);
+    if (last?.view === "index") {
+      expect(last.tag).toBeNull();
+      expect(last.links).toHaveLength(4);
+    } else throw new Error("esperaba índice");
+  });
+});
+
+describe("acciones de efectos", () => {
+  test("link copia el permalink", async () => {
+    const h = harness();
+    await run(h, "link a1");
+    expect(h.effects.some((e) => e.startsWith("copy:"))).toBe(true);
+  });
+  test("reboot y soulkiller disparan sus efectos", async () => {
+    const h = harness();
+    await run(h, "reboot");
+    await run(h, "soulkiller");
+    expect(h.effects).toContain("reboot");
+    expect(h.effects).toContain("soulkiller");
+  });
+});
+
+describe("edición en memoria (vi/nano/edit)", () => {
+  test("guardar el markdown editado parchea el corpus vivo", () => {
+    const { ctx } = harness();
+    const md = (ctx.vfs.toMarkdown("a1") ?? "").replace("Rust async", "Rust EDIT");
+    ctx.vfs.patch("a1", ctx.vfs.fromMarkdown(md));
+    expect(ctx.vfs.get("a1")?.title).toBe("Rust EDIT");
+    // y se ve en el índice
+    expect(ctx.vfs.records().find((l) => l.id === "a1")?.title).toBe("Rust EDIT");
+  });
+  test("reset (F5) descarta la edición", () => {
+    const { ctx } = harness();
+    ctx.vfs.patch("a1", { title: "TEMP" });
+    ctx.vfs.reset();
+    expect(ctx.vfs.get("a1")?.title).toBe("Rust async");
+  });
+});
+
 describe("humanizeUptime", () => {
   test("días y horas", () => {
     expect(humanizeUptime(3 * 86400000 + 4 * 3600000)).toBe("3 días, 4 h");
