@@ -17,6 +17,7 @@ import { CommandPalette } from "../../components/fx/CommandPalette";
 import { NeonSign, type NeonFlicker } from "../../components/fx/NeonSign";
 import { GlitchText, type GlitchTrigger } from "../../components/fx/GlitchText";
 import { Favicon } from "../../components/Favicon";
+import { useShell } from "../shell/MikoshiShell";
 import styles from "./NetFeed.module.css";
 
 const BRAND = "Netfeed Salmorejo";
@@ -72,6 +73,11 @@ function fmtTs(iso: string): string {
 export function NetFeed() {
   const reduced = useReducedMotion();
   const initial = useRef(readUrlState()).current;
+
+  // Easter egg: el prompt "$" del footer (o la tecla `) abre la micro-shell, y
+  // si la orden `scope` fijó una figura, el osciloscopio del footer la respeta.
+  const { openTerminal, scopeOverride } = useShell();
+  useKeyboardShortcut("`", openTerminal, { skipWhenTyping: true });
 
   const [allLinks, setAllLinks] = useState<LinkItem[]>([]);
   const [allTags, setAllTags] = useState<Tag[]>([]);
@@ -350,6 +356,26 @@ export function NetFeed() {
     activeTag ? " · FILTRADO" : ""
   }`;
 
+  // Osciloscopio del footer: por defecto rota con la página (pulse); si la shell
+  // fijó una figura con `scope`, esa manda. El ping combina ambos nonces.
+  const scopePing = pulse + (scopeOverride?.ping ?? 0);
+  // El afford del easter egg: "$_" clickable (glifo + caret parpadeante) que abre
+  // la shell. Objetivo de toque amplio; descubrimiento sutil pero alcanzable.
+  const shellAfford = (
+    <button
+      type="button"
+      class={styles.shellAfford}
+      onClick={openTerminal}
+      title="abrir shell ( ` )"
+      aria-label="Abrir la shell"
+    >
+      <span class={styles.shellAffordGlyph} aria-hidden="true">
+        $
+      </span>
+      <span class={styles.shellAffordCaret} aria-hidden="true" />
+    </button>
+  );
+
   // El navegador de páginas (◂ pág ▸) se dibuja arriba y, repetido, al FINAL de
   // la lista tras hacer scroll. `bottom` sólo cambia algún matiz visual.
   const renderPager = (bottom: boolean) => (
@@ -420,19 +446,27 @@ export function NetFeed() {
           viewingDetail ? (
             <ConsoleStatusBar
               pill={{ label: "FICHA", tone: "secondary" }}
-              prompt="$"
+              prompt=""
               meta={selected ? `cat ${selected.domain}` : "—"}
               hints="esc vuelve al archivo"
-              scope={{ wave: "sine", tone: "tertiary", ping: pulse }}
-            />
+              scope={{ wave: scopeOverride?.wave ?? "sine", tone: "tertiary", ping: scopePing }}
+            >
+              {shellAfford}
+            </ConsoleStatusBar>
           ) : (
             <ConsoleStatusBar
               pill={{ label: "NETFEED" }}
-              prompt="$"
+              prompt=""
               meta={statusMeta}
               hints="/ busca · j/k ⏎ · i ficha · ◂ ▸ páginas · esc limpia"
-              scope={{ wave: FEED_WAVES[pulse % FEED_WAVES.length], tone: "accent", ping: pulse }}
-            />
+              scope={{
+                wave: scopeOverride?.wave ?? FEED_WAVES[pulse % FEED_WAVES.length],
+                tone: "accent",
+                ping: scopePing,
+              }}
+            >
+              {shellAfford}
+            </ConsoleStatusBar>
           )
         }
       >

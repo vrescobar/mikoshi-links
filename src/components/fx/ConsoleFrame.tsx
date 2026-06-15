@@ -13,6 +13,7 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useReducedMotion } from "../../lib/useReducedMotion";
+import { useShell } from "../../features/shell/MikoshiShell";
 import { NeonSign } from "./NeonSign";
 import styles from "./ConsoleFrame.module.css";
 
@@ -70,6 +71,11 @@ export function ConsoleFrame({
   const reduced = useReducedMotion();
   const hasHeader = brand != null || brandSub != null || !!meta?.length || !!command;
 
+  // Easter egg: la micro-shell puede "pulsar" el botón de encendido (crt on/off,
+  // soulkiller). Es una orden imperativa por token; el estado `powered` interno
+  // sigue siendo la fuente de verdad, así el botón ⏻ manual no se ve afectado.
+  const { powerCmd } = useShell();
+
   // Estado de encendido del tubo. Al alternar, anima la transición CRT clásica:
   // on = una línea brillante que se expande a imagen; off = la imagen colapsa a
   // una línea y luego a un punto que se apaga.
@@ -104,6 +110,14 @@ export function ConsoleFrame({
     const t = setTimeout(() => setPhase("off"), 420);
     return () => clearTimeout(t);
   }, [powered, reduced]);
+
+  // Orden imperativa de la shell: al cambiar el token, "pulsa" el encendido.
+  const lastPowerTok = useRef(0);
+  useEffect(() => {
+    if (!powerCmd || powerCmd.token === lastPowerTok.current) return;
+    lastPowerTok.current = powerCmd.token;
+    setPowered(powerCmd.on);
+  }, [powerCmd]);
 
   const phaseClass =
     phase === "powering-on"

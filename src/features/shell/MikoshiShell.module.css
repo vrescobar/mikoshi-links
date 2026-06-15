@@ -1,0 +1,99 @@
+/* MikoshiShell — piel del overlay-terminal del easter egg + lluvia Matrix.
+ * Todo en tokens --mks-*; honra prefers-reduced-motion. */
+
+.term {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mks-space-3);
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-sm);
+  min-height: 38vh;
+  max-height: 60vh;
+}
+
+.scroll {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: var(--mks-space-2);
+  scrollbar-width: thin;
+}
+
+.line {
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--mks-text);
+  line-height: 1.45;
+}
+
+/* Eco de la orden tecleada. */
+.lineIn {
+  color: var(--mks-text-strong);
+}
+.linePrompt {
+  color: var(--mks-accent);
+  text-shadow: 0 0 8px var(--mks-accent-glow);
+}
+
+.lineErr {
+  color: var(--mks-danger);
+}
+
+.lineSys {
+  color: var(--mks-text-muted);
+}
+
+.inputRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mks-space-2);
+  border-top: 1px solid var(--mks-border);
+  padding-top: var(--mks-space-3);
+}
+
+.termPrompt {
+  color: var(--mks-accent);
+  text-shadow: 0 0 8px var(--mks-accent-glow);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.termInput {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-sm);
+  color: var(--mks-text-strong);
+  caret-color: var(--mks-accent);
+  padding: 0;
+}
+
+/* Lluvia Matrix a pantalla completa — por encima de todo durante soulkiller. */
+.matrix {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 200;
+  pointer-events: none;
+  background: var(--mks-bg);
+  animation: global(mks-fade-up) 0.18s ease-out both;
+}
+
+@media (max-width: 640px) {
+  .termPrompt {
+    /* En móvil el prompt completo come ancho; lo acortamos visualmente. */
+    font-size: var(--mks-text-2xs);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .matrix {
+    animation: none;
+  }
+}

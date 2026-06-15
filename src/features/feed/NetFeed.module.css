@@ -1009,3 +1009,49 @@
     animation: none;
   }
 }
+
+/* ───────── easter egg: afford de la shell en el footer ─────────
+   "$_" clickable (glifo + caret de bloque parpadeante) que abre el
+   overlay-terminal. Tap target amplio (padding) y feedback de hover. */
+.shellAfford {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--mks-radius-sm);
+  padding: 4px 8px;
+  margin: -4px 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-md);
+}
+.shellAffordGlyph {
+  color: var(--mks-accent);
+  text-shadow: 0 0 8px var(--mks-accent-glow);
+}
+.shellAffordCaret {
+  width: 7px;
+  height: 1.05em;
+  background: var(--mks-accent);
+  box-shadow: 0 0 8px var(--mks-accent-glow);
+  animation: global(mks-caret-blink) 1.1s steps(1) infinite;
+}
+.shellAfford:hover,
+.shellAfford:focus-visible {
+  border-color: var(--mks-accent-line);
+  background: var(--mks-accent-tint);
+  outline: none;
+}
+.shellAfford:hover .shellAffordCaret,
+.shellAfford:focus-visible .shellAffordCaret {
+  background: var(--mks-text-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shellAffordCaret {
+    animation: none;
+  }
+}

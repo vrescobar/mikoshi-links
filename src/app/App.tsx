@@ -4,12 +4,15 @@
 // analógico (NoiseOverlay) cubre toda la app, incluida la banda.
 import { NetFeed } from "../features/feed/NetFeed";
 import { NoiseOverlay } from "../components/fx/NoiseOverlay";
+import { ShellProvider } from "../features/shell/MikoshiShell";
 import { BootGate } from "./BootGate";
 import styles from "./App.module.css";
 
 export function App() {
+  // ShellProvider envuelve TODO: posee el easter egg (overlay-terminal + Matrix)
+  // y orquesta los efectos que consumen ConsoleFrame (power) y BootGate (reboot).
   return (
-    <>
+    <ShellProvider>
       <div class={styles.page}>
         <NetFeed />
       </div>
@@ -17,6 +20,6 @@ export function App() {
       <div class={styles.crtLines} aria-hidden="true" />
       <NoiseOverlay />
       <BootGate />
-    </>
+    </ShellProvider>
   );
 }
