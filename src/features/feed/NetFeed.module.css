@@ -815,6 +815,8 @@
   line-height: 1.2;
   color: var(--mks-text-strong);
   text-shadow: 0 0 12px var(--mks-accent-glow);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .openExt {
