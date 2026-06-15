@@ -88,8 +88,9 @@ export function NetFeed() {
   const consoleInputRef = useRef<HTMLInputElement>(null);
 
   // ───────── la Máquina: el CRT es el monitor; el boot vive DENTRO del tubo ─────
-  // booting = arrancando (pantalla de boot sobre el viewport). Encender el tubo
-  // arranca; apagarlo mata la pantalla. reboot/soulkiller re-arrancan (bootReplay).
+  // booting = arrancando (pantalla de boot sobre el viewport). El boot SÓLO ocurre
+  // al cargar la web y con reboot/soulkiller (bootReplay). `crt off` apaga el tubo
+  // y `crt on` lo re-enciende DONDE ESTABA (sin re-arrancar).
   const [booting, setBooting] = useState(true);
   const [extraLines, setExtraLines] = useState<BootLine[]>([]);
   const lastReplayTok = useRef(0);
@@ -99,9 +100,6 @@ export function NetFeed() {
     setExtraLines(bootReplay.extraLines);
     setBooting(true);
   }, [bootReplay]);
-  const onPowerChange = useCallback((on: boolean) => {
-    if (on) setBooting(true);
-  }, []);
   const onBootDone = useCallback(() => {
     setBooting(false);
     setExtraLines([]);
@@ -374,7 +372,6 @@ export function NetFeed() {
           ariaLabel: "Abrir panel de búsqueda (Ctrl+K)",
         }}
         footer={consoleFooter}
-        onPowerChange={onPowerChange}
         overlay={booting ? <BootScreen extraLines={extraLines} onDone={onBootDone} /> : null}
       >
         {viewingDetail ? (
