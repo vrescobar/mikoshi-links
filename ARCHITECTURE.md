@@ -64,6 +64,13 @@ lado mikoshi del patrón hermano).
 Decisión de producto: **sin** puntos ni comentarios (no hay usuarios). Se
 conserva todo el lenguaje visual de NetFeed salvo esas dos columnas.
 
+Feed de **sólo texto/metadatos por contrato**: no hay columna de imagen, thumbnail
+ni preview, y `createLinkSchema` (Zod) sólo admite `title/url/day/summary/sortRank/tags`.
+mikoshi envía exactamente eso — nunca el `jpegThumbnail` base64 del link-preview de
+WhatsApp (ése se queda archivado en su lado, en `messages.raw_json`, y no se propaga
+aquí). Si algún día se quisiera mostrar una imagen en la vista de detalle, es un
+cambio **explícito** de esquema + payload, no algo que el sync vaya a traer solo.
+
 ## API
 
 ### Pública (sin auth) — la consume la SPA
