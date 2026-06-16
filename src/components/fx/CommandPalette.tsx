@@ -1,9 +1,10 @@
 // CommandPalette — el buscador FUZZY como comando de la shell (overlay, Ctrl/Cmd+K
 // o `/`). La piel es una línea de shell: `:~$ search <query>`. Teclea para
-// previsualizar resultados (Fuse.js sobre TODO el corpus); ↑/↓ mueve la selección
-// e INTRO abre el resultado resaltado — `open <id>`, su ficha (igual que un click).
-// ⇧/Ctrl/Cmd+INTRO (o INTRO sin resultados) vuelca la búsqueda al feed
-// (`search "<query>" | display`). ESC aborta.
+// previsualizar resultados (Fuse.js sobre TODO el corpus). Al teclear NO hay nada
+// preseleccionado: INTRO vuelca la búsqueda al feed (`search "<query>" | display`).
+// ↑/↓ (o hover) selecciona un resultado; entonces INTRO lo abre — `open <id>`, su
+// ficha (igual que un click). ⇧/Ctrl/Cmd+INTRO fuerza siempre el volcado al feed.
+// ESC aborta.
 //
 // Adaptado de ~/projects/mikoshi-design/src/components/feedback/CommandPalette.tsx
 // (React → Preact): entradas = enlaces, ranking = Fuse.js (mismo motor del filtro).
@@ -31,12 +32,14 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ open, onClose, links, cwd, onSelect, onSearch }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  // -1 = NADA preseleccionado. Sólo ↑/↓ (o hover) seleccionan un resultado; así,
+  // teclear y pulsar INTRO ejecuta la búsqueda al feed en vez de abrir el primero.
+  const [active, setActive] = useState(-1);
 
   useEffect(() => {
     if (open) {
       setQuery("");
-      setActive(0);
+      setActive(-1);
     }
   }, [open]);
 
@@ -85,7 +88,7 @@ export function CommandPalette({ open, onClose, links, cwd, onSelect, onSearch }
           value={query}
           onInput={(e) => {
             setQuery((e.target as HTMLInputElement).value);
-            setActive(0);
+            setActive(-1);
           }}
           onKeyDown={handleKey}
           autoFocus
