@@ -18,6 +18,15 @@ body,
   height: 100%;
 }
 
+/* Móvil: nada de zoom/resize del usuario. El meta viewport lo declara, y aquí
+ * matamos el double-tap-zoom (touch-action) por si el navegador ignora
+ * user-scalable. La SPA es un "monitor" de tamaño fijo, no un documento. */
+html {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background: var(--mks-bg);
