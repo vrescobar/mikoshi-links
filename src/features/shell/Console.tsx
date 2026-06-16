@@ -91,6 +91,13 @@ export function Console({
     return () => document.removeEventListener("mousedown", onDown);
   }, [expanded]);
 
+  // Despliega la shell y enfoca el input. En móvil plegado el input está oculto
+  // (sólo se ve el asa ❯): por eso enfocamos en el frame siguiente, ya visible.
+  const expand = useCallback(() => {
+    setExpanded(true);
+    requestAnimationFrame(() => ref.current?.focus());
+  }, [ref]);
+
   const submit = useCallback(() => {
     const raw = input;
     setInput("");
@@ -161,20 +168,25 @@ export function Console({
         ))}
       </div>
 
-      <div class={styles.bar} onMouseDown={() => ref.current?.focus()}>
+      <div class={styles.bar} onMouseDown={() => (expanded ? ref.current?.focus() : expand())}>
         <button
           type="button"
           class={styles.pill}
           onMouseDown={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (expanded) setExpanded(false);
-            else ref.current?.focus();
+            if (expanded) {
+              setExpanded(false);
+              ref.current?.blur();
+            } else {
+              expand();
+            }
           }}
           title={expanded ? "Plegar la shell" : "Desplegar la shell"}
           aria-expanded={expanded}
         >
-          {pill}
+          {/* En móvil plegado, el texto se oculta y el CSS pinta el asa ❯. */}
+          <span class={styles.pillLabel}>{pill}</span>
         </button>
 
         <div class={styles.repl}>

@@ -138,6 +138,37 @@
   .scope {
     display: none;
   }
+
+  /* Plegada en móvil = sólo un ASA diminuta ❯ a la derecha. La barra deja de
+     ocupar y de gritar: se esconden el pill neón macizo y el REPL, y queda un
+     cuadradito con borde tenue (sin relleno de acento). El easter egg y la
+     funcionalidad siguen a un tap — tocar el asa (o la barra) despliega la
+     consola completa, y al salir se repliega al asa. */
+  .collapsed .bar {
+    justify-content: flex-end;
+    background: transparent;
+  }
+  .collapsed .repl,
+  .collapsed .right {
+    display: none;
+  }
+  .collapsed .pill {
+    padding: 0;
+    width: 34px;
+    min-height: 30px;
+    justify-content: center;
+    color: var(--mks-accent);
+    background: transparent;
+    border-left: 1px solid var(--mks-border);
+  }
+  .collapsed .pillLabel {
+    display: none;
+  }
+  .collapsed .pill::after {
+    content: "\276f"; /* ❯ */
+    font-size: var(--mks-text-md);
+    opacity: 0.7;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
