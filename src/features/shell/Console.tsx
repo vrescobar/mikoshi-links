@@ -134,7 +134,9 @@ export function Console({
     }
   };
 
-  // El último comando tecleado — "peek" cuando está plegada (sin crecer).
+  // El último comando tecleado. Plegada, la barra muestra SÓLO ese último comando
+  // (como placeholder, sin nada del histórico); desplegada, la barra va en blanco
+  // con su ayuda y el histórico aparece arriba.
   let lastCmd: ConsoleLine | undefined;
   for (let i = lines.length - 1; i >= 0; i -= 1) {
     if (lines[i]?.kind === "in") {
@@ -142,6 +144,10 @@ export function Console({
       break;
     }
   }
+  const helpText = "help · article-index | filter --tag … | display";
+  // Texto que "asoma" en la barra plegada: el último comando (o la ayuda si aún
+  // no se ha tecleado nada). Sólo cuando NO está desplegada ni en modo password.
+  const peekText = !expanded && !authMode ? (lastCmd?.text ?? null) : null;
 
   return (
     <div ref={rootRef} class={`${styles.console} ${expanded ? styles.expanded : styles.collapsed}`}>
@@ -154,14 +160,6 @@ export function Console({
           </div>
         ))}
       </div>
-
-      {/* peek (plegado): sólo el último comando, 1 línea, con elipsis */}
-      {!expanded && lastCmd && (
-        <div class={styles.peek} aria-hidden="true">
-          <span class={styles.linePrompt}>{lastCmd.prompt ?? prompt} </span>
-          {lastCmd.text}
-        </div>
-      )}
 
       <div class={styles.bar} onMouseDown={() => ref.current?.focus()}>
         <button
@@ -186,7 +184,7 @@ export function Console({
           <input
             ref={ref}
             type={authMode ? "password" : "text"}
-            class={styles.input}
+            class={`${styles.input} ${peekText ? styles.peeking : ""}`}
             value={input}
             onInput={(e) => setInput((e.target as HTMLInputElement).value)}
             onKeyDown={onKeyDown}
@@ -196,7 +194,7 @@ export function Console({
             autocorrect="off"
             autocapitalize="off"
             aria-label={authMode ? "Contraseña" : "Línea de órdenes — escribe 'help'"}
-            placeholder={authMode ? "" : "help · article-index | filter --tag … | display"}
+            placeholder={authMode ? "" : (peekText ?? helpText)}
           />
         </div>
 

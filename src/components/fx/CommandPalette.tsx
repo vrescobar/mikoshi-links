@@ -96,7 +96,7 @@ export function CommandPalette({ open, onClose, links, cwd, onSelect, onSearch }
       </div>
       <ul id="palette-list" role="listbox" class={styles.shellList}>
         {results.length === 0 && (
-          <li class={styles.empty}>{`salmorejo: sin señal: ${query || "—"}`}</li>
+          <li class={styles.empty}>{`sin señal: ${query || "—"}`}</li>
         )}
         {results.map((link, i) => (
           <li

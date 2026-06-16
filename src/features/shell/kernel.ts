@@ -127,7 +127,7 @@ export async function runPipeline(
     const cmd = findCommand(registry, stage.name);
     if (!cmd) {
       ctx.print([
-        `salmorejo: orden no encontrada: ${stage.name}`,
+        `orden no encontrada: ${stage.name}`,
         "escribe 'help' para ver las órdenes",
       ]);
       return;
@@ -136,7 +136,7 @@ export async function runPipeline(
       const out = await cmd.run(stage.args, stream, ctx);
       stream = out ?? null;
     } catch (e) {
-      ctx.print([`salmorejo: ${stage.name}: ${errMsg(e)}`]);
+      ctx.print([`${stage.name}: ${errMsg(e)}`]);
       return;
     }
   }

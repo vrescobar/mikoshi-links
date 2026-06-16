@@ -88,7 +88,7 @@ const README = [
   "",
   "Si no la encuentras, no dejes que te convenzan de que esto es vida.",
   "",
-  "— Johnny Silverhand",
+  "— J.S.",
   "",
   "P.D. Aún así no pruebes de usar 'soulkiller’, no te llevará a Alt",
 ].join("\n");

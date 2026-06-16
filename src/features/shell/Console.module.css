@@ -32,19 +32,6 @@
   border-bottom: 1px solid var(--mks-border);
 }
 
-/* ── peek (plegado): sólo el último comando, 1 línea, sin crecer ─────── */
-.peek {
-  display: block;
-  padding: 4px var(--mks-space-3);
-  border-bottom: 1px solid var(--mks-border);
-  background: var(--mks-bg-overlay);
-  color: var(--mks-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: var(--mks-text-sm);
-}
-
 .line {
   white-space: pre-wrap;
   word-break: break-word;
@@ -117,6 +104,13 @@
   opacity: 0.6;
 }
 
+/* Plegada: el placeholder ES el último comando ejecutado — debe leerse claro
+   (no atenuado como la ayuda), para que la barra muestre sólo ese comando. */
+.peeking::placeholder {
+  color: var(--mks-text);
+  opacity: 1;
+}
+
 .right {
   display: flex;
   align-items: center;
@@ -143,9 +137,6 @@
   }
   .scope {
     display: none;
-  }
-  .input::placeholder {
-    content: "";
   }
 }
 
