@@ -139,6 +139,26 @@
     display: none;
   }
 
+  /* Móvil: la consola aprieta. Bajamos la fuente para que quepan más caracteres
+     por línea (el viewport bloqueado en `maximum-scale=1` evita el auto-zoom de
+     iOS al enfocar un input < 16px). */
+  .console {
+    font-size: var(--mks-text-sm);
+  }
+  /* Sangría francesa: cuando una línea envuelve (p. ej. la tabla de `help` o un
+     `man`), la continuación queda INDENTADA bajo su entrada en vez de pegarse al
+     margen izquierdo. Así se lee como un bloque limpio sin forzar columnas que el
+     ancho del móvil no aguanta. */
+  .line {
+    padding-left: 2.5ch;
+    text-indent: -2.5ch;
+  }
+  /* El scrollback desplegado se queda con su 42vh, pero damos algo más de aire
+     porque cada entrada puede ocupar varias líneas envueltas. */
+  .expanded .scroll {
+    max-height: 50vh;
+  }
+
   /* Plegada en móvil = sólo un ASA diminuta ❯ a la derecha. La barra deja de
      ocupar y de gritar: se esconden el pill neón macizo y el REPL, y queda un
      cuadradito con borde tenue (sin relleno de acento). El easter egg y la
