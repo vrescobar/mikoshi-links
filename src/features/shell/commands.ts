@@ -39,7 +39,7 @@ function showIndex(ctx: CmdCtx, links: LinkItem[]): void {
   const pages = Math.max(1, Math.ceil(links.length / ctx.session.pageSize));
   if (ctx.session.page >= pages) ctx.session.page = pages - 1;
   if (ctx.session.page < 0) ctx.session.page = 0;
-  ctx.display({ view: "index", links, page: ctx.session.page, tag: ctx.session.tag });
+  ctx.display({ view: "index", links, page: ctx.session.page, tag: ctx.session.tag, query: ctx.session.query });
 }
 
 /** ¿El argumento parece una RUTA (resoluble estrictamente) y no un id/slug? */
@@ -263,6 +263,9 @@ export const COMMANDS: Command[] = [
     ],
     run: (args, _stdin, ctx) => {
       const { flags } = parseArgs(args, ["chronological", "reverse"]);
+      // article-index es el "todo el archivo": resetea los ejes de vista (tag/búsqueda).
+      ctx.session.tag = null;
+      ctx.session.query = null;
       let links = ctx.vfs.records();
       if (flags.reverse) links = [...links].reverse();
       const amount = typeof flags.amount === "string" ? Number.parseInt(flags.amount, 10) : undefined;
@@ -294,6 +297,7 @@ export const COMMANDS: Command[] = [
       const base = stdin?.kind === "records" ? stdin.links : ctx.vfs.records();
       ctx.session.page = 0;
       ctx.session.tag = tags.length === 1 ? (tags[0] ?? null) : null;
+      ctx.session.query = null; // filtrar por tag limpia la búsqueda (eje propio)
       if (!tags.length) return { kind: "records", links: base };
       const set = new Set(tags);
       return { kind: "records", links: base.filter((l) => l.tags.some((t) => set.has(t.label))) };
@@ -306,6 +310,10 @@ export const COMMANDS: Command[] = [
     run: (args, stdin, ctx) => {
       const q = parseArgs(args).positionals.join(" ");
       const base = stdin?.kind === "records" ? stdin.links : ctx.vfs.records();
+      // La búsqueda es su propio eje (global): registra la query y limpia el tag.
+      ctx.session.query = q || null;
+      ctx.session.page = 0;
+      if (q) ctx.session.tag = null;
       if (!q) return { kind: "records", links: base };
       return { kind: "records", links: fuzzySearch(makeFuse(base), q) };
     },
@@ -453,6 +461,7 @@ export const COMMANDS: Command[] = [
     summary: "quita el filtro de tag",
     run: (_args, _stdin, ctx) => {
       ctx.session.tag = null;
+      ctx.session.query = null;
       ctx.session.page = 0;
       showIndex(ctx, ctx.vfs.records());
     },

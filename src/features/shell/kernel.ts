@@ -149,7 +149,7 @@ export async function runPipeline(
       const pages = Math.max(1, Math.ceil(stream.links.length / ctx.session.pageSize));
       if (ctx.session.page >= pages) ctx.session.page = pages - 1;
       if (ctx.session.page < 0) ctx.session.page = 0;
-      ctx.display({ view: "index", links: stream.links, page: ctx.session.page, tag: ctx.session.tag });
+      ctx.display({ view: "index", links: stream.links, page: ctx.session.page, tag: ctx.session.tag, query: ctx.session.query });
     } else if (stream.kind === "record") {
       ctx.display({ view: "article", link: stream.link });
     } else {

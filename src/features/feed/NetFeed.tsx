@@ -192,6 +192,7 @@ export function NetFeed() {
   const viewingSignalLost = viewIntent?.view === "signal-lost";
   const indexLinks = viewIntent?.view === "index" ? viewIntent.links : [];
   const activeTag = viewIntent?.view === "index" ? viewIntent.tag : null;
+  const activeQuery = viewIntent?.view === "index" ? viewIntent.query : null;
   const page = viewIntent?.view === "index" ? viewIntent.page : 0;
   const pageCount = Math.max(1, Math.ceil(indexLinks.length / PAGE_SIZE));
   const safePage = Math.min(Math.max(page, 0), pageCount - 1);
@@ -481,6 +482,7 @@ export function NetFeed() {
                   class={styles.search}
                   type="search"
                   readOnly
+                  value={activeQuery ?? ""}
                   placeholder="buscar en todo el archivo…  ( / )"
                   onFocus={() => setPaletteOpen(true)}
                   onMouseDown={(e) => {
@@ -489,9 +491,25 @@ export function NetFeed() {
                   }}
                   aria-label="Abrir panel de búsqueda (Ctrl+K)"
                 />
-                <span class={styles.searchKbd} aria-hidden="true">
-                  ⌘K
-                </span>
+                {activeQuery ? (
+                  <button
+                    type="button"
+                    class={styles.searchClear}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      dispatch("article-index | display");
+                    }}
+                    title="Limpiar búsqueda"
+                    aria-label="Limpiar búsqueda"
+                  >
+                    ✕
+                  </button>
+                ) : (
+                  <span class={styles.searchKbd} aria-hidden="true">
+                    ⌘K
+                  </span>
+                )}
               </div>
             </div>
 

@@ -3,7 +3,8 @@
 // `display` es la RUTA del fichero abierto en el CRT (param ?display=), y equivale
 // a teclear `display <ruta>`: la URL corresponde 1:1 con lo que la orden carga.
 export interface FeedUrlState {
-  q: string;
+  /** Búsqueda difusa activa (param ?search=; compat con el viejo ?q=). */
+  search: string;
   tag: string | null;
   /** 0-based en memoria; en la URL se escribe 1-based (más amable). */
   page: number;
@@ -36,14 +37,14 @@ export function displayQuery(path: string): string {
 }
 
 export function readUrlState(): FeedUrlState {
-  if (typeof window === "undefined") return { q: "", tag: null, page: 0, display: null };
+  if (typeof window === "undefined") return { search: "", tag: null, page: 0, display: null };
   const p = new URLSearchParams(window.location.search);
   const pageRaw = Number.parseInt(p.get("page") ?? "1", 10);
   // ?display=<ruta> es el esquema actual; ?feed=<ruta> y ?link=<uuid> son compat.
   const displayRaw = p.get("display") ?? p.get("feed");
   const legacyLink = p.get("link");
   return {
-    q: p.get("q") ?? "",
+    search: p.get("search") ?? p.get("q") ?? "",
     tag: p.get("tag"),
     page: Number.isFinite(pageRaw) && pageRaw > 1 ? pageRaw - 1 : 0,
     display: displayRaw ? decodePath(displayRaw) : legacyLink,
@@ -53,10 +54,10 @@ export function readUrlState(): FeedUrlState {
 /** Escribe el estado de ÍNDICE en la URL sin ensuciar el historial (replaceState).
  *  Las vistas de fichero (ficha/visor) no pasan por aquí: las sincroniza osRuntime
  *  con ?display= y pushState (para que «atrás» del navegador vuelva al índice). */
-export function writeUrlState(s: { q: string; tag: string | null; page: number }): void {
+export function writeUrlState(s: { search: string | null; tag: string | null; page: number }): void {
   if (typeof window === "undefined") return;
   const p = new URLSearchParams();
-  if (s.q) p.set("q", s.q);
+  if (s.search) p.set("search", s.search);
   if (s.tag) p.set("tag", s.tag);
   if (s.page > 0) p.set("page", String(s.page + 1));
   const qs = p.toString();

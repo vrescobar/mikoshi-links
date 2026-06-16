@@ -537,6 +537,25 @@
   border-color: var(--mks-accent-line);
 }
 
+/* botón ✕ para limpiar la búsqueda activa (aparece en vez de ⌘K) */
+.searchClear {
+  flex-shrink: 0;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  line-height: 1;
+  color: var(--mks-bg);
+  background: var(--mks-accent);
+  border: 1px solid var(--mks-accent);
+  border-radius: var(--mks-radius-sm);
+  padding: 3px 7px;
+  cursor: pointer;
+  transition: box-shadow var(--mks-dur-fast) var(--mks-ease),
+    background var(--mks-dur-fast) var(--mks-ease);
+}
+.searchClear:hover {
+  box-shadow: 0 0 8px var(--mks-accent-glow);
+}
+
 /* permalink por enlace (copia la URL ?feed=…) */
 .permalink {
   font-family: var(--mks-font-mono);

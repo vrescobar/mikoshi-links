@@ -18,7 +18,7 @@ export type Stream =
  *  algo en el CRT: un día/feed → índice; un artículo → ficha; cualquier otro
  *  fichero → visor de texto genérico (con "volver al archivo" siempre a mano). */
 export type ViewIntent =
-  | { view: "index"; links: LinkItem[]; page: number; tag: string | null }
+  | { view: "index"; links: LinkItem[]; page: number; tag: string | null; query: string | null }
   | { view: "article"; link: LinkItem }
   | { view: "text"; path: string; lines: string[] }
   | { view: "image"; path: string; name: string; fragmentId: string }
@@ -68,6 +68,9 @@ export interface Session {
   pageSize: number;
   /** Tag activo del índice (null = todo el archivo). */
   tag: string | null;
+  /** Búsqueda difusa activa del índice (null = sin búsqueda). Eje propio: mutuamente
+   *  excluyente con `tag` (buscar limpia el tag y viceversa). Refleja `?search=`. */
+  query: string | null;
   /** Página 0-based del índice. */
   page: number;
   /** Registros tras el último `display` de índice (sobre los que pagina prev/next). */

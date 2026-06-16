@@ -49,6 +49,7 @@ function harness(corpus: LinkItem[] = CORPUS): TestHarness {
     cwd: "/home/johnny",
     pageSize: 2,
     tag: null,
+    query: null,
     page: 0,
     lastIndexRecords: [],
     history: [],
@@ -530,7 +531,7 @@ describe("fotos (~/photos) — easter egg cifrado", () => {
     const effects: string[] = [];
     const vfs = createVfs(CORPUS, PHOTOS);
     const session: Session = {
-      cwd: "/home/johnny", pageSize: 2, tag: null, page: 0, lastIndexRecords: [], history: [],
+      cwd: "/home/johnny", pageSize: 2, tag: null, query: null, page: 0, lastIndexRecords: [], history: [],
     };
     const fx: HostEffects = {
       setWave: () => {}, ping: () => {}, setCrt: () => {}, reboot: () => {}, soulkiller: () => {},
@@ -602,6 +603,35 @@ describe("uname / sudo / su", () => {
     const h2 = harness();
     await run(h2, "su root");
     expect(h2.effects).toContain("requestAuth:su");
+  });
+});
+
+describe("búsqueda como eje de vista (query en la URL)", () => {
+  test("search registra la query en el índice y limpia el tag", async () => {
+    const h = harness();
+    await run(h, "filter --tag tool | display"); // deja un tag activo
+    await run(h, "search Rust");
+    const last = h.displays.at(-1);
+    expect(last?.view).toBe("index");
+    if (last?.view === "index") {
+      expect(last.query).toBe("Rust");
+      expect(last.tag).toBeNull(); // buscar limpia el tag (eje propio)
+    }
+    expect(h.ctx.session.query).toBe("Rust");
+  });
+
+  test("filter / unfilter / article-index limpian la query", async () => {
+    const h = harness();
+    await run(h, "search Rust");
+    expect(h.ctx.session.query).toBe("Rust");
+    await run(h, "filter --tag tool | display");
+    expect(h.ctx.session.query).toBeNull();
+    await run(h, "search Rust");
+    await run(h, "unfilter");
+    expect(h.ctx.session.query).toBeNull();
+    await run(h, "search Rust");
+    await run(h, "article-index | display");
+    expect(h.ctx.session.query).toBeNull();
   });
 });
 

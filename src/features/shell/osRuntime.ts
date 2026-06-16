@@ -77,6 +77,7 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
     cwd: "/home/johnny",
     pageSize: PAGE_SIZE,
     tag: null,
+    query: null,
     page: 0,
     lastIndexRecords: [],
     history: [],
@@ -98,7 +99,7 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
   const syncUrl = useCallback((intent: ViewIntent | null) => {
     if (typeof window === "undefined" || !intent) return;
     if (intent.view === "index") {
-      writeUrlState({ q: "", tag: intent.tag, page: intent.page });
+      writeUrlState({ search: intent.query, tag: intent.tag, page: intent.page });
     } else {
       // Toda vista de fichero (ficha, texto, imagen, signal-lost) refleja en la
       // URL lo que `display` cargó en el CRT: ?display=<ruta>.
@@ -197,6 +198,7 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
       const session = sessionRef.current;
       session.page = url.page;
       if (url.display) void runInput(`display "${url.display}"`, false, false);
+      else if (url.search) void runInput(`search "${url.search}" | display`, false, false);
       else if (url.tag) void runInput(`filter --tag "${url.tag}" | display`, false, false);
       else void runInput("article-index | display", false, false);
     };
@@ -247,6 +249,12 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
         session.page = url.page;
         if (url.display) {
           await runInput(`display "${url.display}"`, false, false);
+        } else if (url.search) {
+          await runInput(`search "${url.search}" | display`, false, false);
+          if (url.page > 0) {
+            session.page = url.page;
+            await runInput("back", false, false);
+          }
         } else if (url.tag) {
           await runInput(`filter --tag "${url.tag}" | display`, false, false);
           if (url.page > 0) {
