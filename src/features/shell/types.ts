@@ -32,6 +32,12 @@ export interface AuthChallenge {
   prompt: string;
 }
 
+/** Qué edita el mini-editor (`vi`/`nano`/`edit`): un artículo del feed (markdown
+ *  sintético → patch) o un fichero de texto del VFS (overlay estático en RAM). */
+export type EditTarget =
+  | { kind: "article"; id: string }
+  | { kind: "file"; path: string };
+
 /** Una línea del scrollback de la consola inferior. */
 export interface ConsoleLine {
   kind: "in" | "out" | "err" | "sys";
@@ -57,8 +63,11 @@ export interface HostEffects {
   openExternal(url: string): void;
   /** Copia texto al portapapeles (`link`). */
   copyToClipboard(text: string): boolean;
-  /** Abre el mini-editor sobre un artículo (`vi`/`nano`/`edit`). */
-  openEditor(id: string): void;
+  /** Abre el mini-editor sobre un artículo o un fichero de texto editable. */
+  openEditor(target: EditTarget): void;
+  /** Cambia el color de acento del CRT en vivo (`theme`). null = restaura el de
+   *  fábrica. Toca sólo CSS vars en RAM; F5 lo restaura. */
+  setAccent(hex: string | null): void;
 }
 
 /** Estado de sesión mutable que las órdenes leen/escriben (cwd, paginación, la
@@ -130,6 +139,13 @@ export interface Vfs {
   pathOf(id: string): string | null;
   /** Si la ruta es una foto de ~/photos, su descriptor {id,name,bytes}; si no, null. */
   imageAt(absPath: string): { id: string; name: string; bytes: number } | null;
+  /** ¿Es un fichero de TEXTO editable (overlay estático en RAM)? Los generados
+   *  (/feed/README, all.md, rss.xml) y las fotos NO lo son. Los artículos van por
+   *  su propio camino (patch). */
+  isEditable(absPath: string): boolean;
+  /** Escribe el contenido de un fichero de texto editable en el overlay (RAM).
+   *  Devuelve false si la ruta no es editable. F5 lo restaura. */
+  writeText(absPath: string, content: string): boolean;
   /** Un registro por id (overlay aplicado), o null. */
   get(id: string): LinkItem | null;
   /** Marca un registro como borrado (en memoria). */

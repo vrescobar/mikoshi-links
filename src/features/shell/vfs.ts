@@ -126,6 +126,9 @@ export function createVfs(corpus: LinkItem[], photos: Fragment[] = []): Vfs {
   const byId = new Map<string, LinkItem>();
   for (const l of corpus) byId.set(l.id, l);
   const overlay = new Map<string, Overlay>();
+  // Overlay de edición de ficheros de TEXTO estáticos (motd, README…) — en RAM.
+  // `vi`/`nano`/`edit` lo rellenan; F5 lo borra. Sólo para STATIC_FILES.
+  const staticOverlay = new Map<string, string>();
 
   // Fotos de ~/photos: indexadas por su ruta canónica del VFS. Inmutable.
   const PHOTOS_DIR = "/home/johnny/photos";
@@ -330,8 +333,16 @@ export function createVfs(corpus: LinkItem[], photos: Fragment[] = []): Vfs {
     return null;
   };
 
+  const isEditable = (absPath: string): boolean => {
+    const norm = normalizePath(absPath);
+    return STATIC_FILES[norm] !== undefined || staticOverlay.has(norm);
+  };
+
   const readFile = (path: string): string | null => {
     const norm = normalizePath(path);
+    // Edición en RAM de un fichero estático tiene prioridad sobre el original.
+    const edited = staticOverlay.get(norm);
+    if (edited !== undefined) return edited;
     const stat = STATIC_FILES[norm];
     if (stat !== undefined) return stat;
     // Una foto: NO se vuelca el binario. `cat` muestra una nota; `display` la pinta.
@@ -426,6 +437,13 @@ export function createVfs(corpus: LinkItem[], photos: Fragment[] = []): Vfs {
     idAtPath,
     pathOf,
     imageAt,
+    isEditable,
+    writeText(absPath, content) {
+      const norm = normalizePath(absPath);
+      if (!isEditable(norm)) return false;
+      staticOverlay.set(norm, content);
+      return true;
+    },
     get,
     rm(id) {
       if (!byId.has(id)) return false;
@@ -445,6 +463,7 @@ export function createVfs(corpus: LinkItem[], photos: Fragment[] = []): Vfs {
     fromMarkdown,
     reset() {
       overlay.clear();
+      staticOverlay.clear();
       invalidate();
     },
   };

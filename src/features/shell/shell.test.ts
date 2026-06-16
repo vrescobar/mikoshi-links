@@ -65,7 +65,8 @@ function harness(corpus: LinkItem[] = CORPUS): TestHarness {
       effects.push(`copy:${t}`);
       return true;
     },
-    openEditor: (id) => effects.push(`openEditor:${id}`),
+    openEditor: (t) => effects.push(`openEditor:${t.kind === "article" ? t.id : t.path}`),
+    setAccent: (hex) => effects.push(`setAccent:${hex ?? "reset"}`),
   };
   const ctx: CmdCtx = {
     vfs,
@@ -535,7 +536,7 @@ describe("fotos (~/photos) — easter egg cifrado", () => {
     };
     const fx: HostEffects = {
       setWave: () => {}, ping: () => {}, setCrt: () => {}, reboot: () => {}, soulkiller: () => {},
-      openExternal: () => {}, copyToClipboard: () => true, openEditor: () => {},
+      openExternal: () => {}, copyToClipboard: () => true, openEditor: () => {}, setAccent: () => {},
     };
     const ctx: CmdCtx = {
       vfs, fx, session,
@@ -603,6 +604,52 @@ describe("uname / sudo / su", () => {
     const h2 = harness();
     await run(h2, "su root");
     expect(h2.effects).toContain("requestAuth:su");
+  });
+});
+
+describe("robustez de paths (display / vi / errores claros)", () => {
+  test("vi de un fichero de texto editable (README) abre el editor por ruta", async () => {
+    const h = harness();
+    await run(h, "vi /home/johnny/README");
+    expect(h.effects).toContain("openEditor:/home/johnny/README");
+  });
+  test("vi de un artículo abre el editor por id", async () => {
+    const h = harness();
+    await run(h, "vi a1");
+    expect(h.effects).toContain("openEditor:a1");
+  });
+  test("vi de un directorio / inexistente → error claro, sin abrir editor", async () => {
+    const h = harness();
+    await run(h, "vi /feed");
+    expect(h.prints.join("\n")).toContain("es un directorio");
+    await run(h, "vi /no/existe.md");
+    expect(h.prints.join("\n")).toContain("no existe");
+    expect(h.effects.filter((e) => e.startsWith("openEditor"))).toHaveLength(0);
+  });
+  test("vi de un fichero generado (/feed/all.md) → sólo lectura", async () => {
+    const h = harness();
+    await run(h, "vi /feed/all.md");
+    expect(h.prints.join("\n")).toContain("sólo lectura");
+  });
+  test("display de un directorio NORMAL → aviso en consola + SIGNAL LOST", async () => {
+    const h = harness();
+    await run(h, "display /home/johnny");
+    expect(h.prints.join("\n")).toContain("es un directorio");
+    expect(h.displays.at(-1)?.view).toBe("signal-lost");
+  });
+  test("display /feed sigue mostrando el índice (no es un dir normal)", async () => {
+    const h = harness();
+    await run(h, "display /feed");
+    expect(h.displays.at(-1)?.view).toBe("index");
+  });
+  test("editar un fichero estático persiste en RAM (writeText/read)", () => {
+    const { ctx } = harness();
+    expect(ctx.vfs.isEditable("/etc/motd")).toBe(true);
+    expect(ctx.vfs.isEditable("/feed/all.md")).toBe(false);
+    expect(ctx.vfs.writeText("/etc/motd", "nuevo motd")).toBe(true);
+    expect(ctx.vfs.read("/etc/motd")).toEqual(["nuevo motd"]);
+    ctx.vfs.reset();
+    expect(ctx.vfs.read("/etc/motd")?.join("\n")).toContain("Netfeed");
   });
 });
 
@@ -690,6 +737,15 @@ describe("acciones de efectos", () => {
     const h = harness();
     await run(h, "links a1");
     expect(h.effects).toContain("openExternal:https://example.com/a1");
+  });
+  test("theme cambia el acento; reset lo restaura; desconocido avisa", async () => {
+    const h = harness();
+    await run(h, "theme ambar");
+    expect(h.effects).toContain("setAccent:#ffb000");
+    await run(h, "theme reset");
+    expect(h.effects).toContain("setAccent:reset");
+    await run(h, "theme morado");
+    expect(h.prints.join("\n")).toContain("color desconocido");
   });
   test("reboot y soulkiller disparan sus efectos", async () => {
     const h = harness();

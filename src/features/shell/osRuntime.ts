@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { api, type Fragment, type LinkItem, type Tag } from "../../lib/api";
 import { readUrlState, writeUrlState, displayQuery } from "../../lib/urlState";
-import type { AuthChallenge, CmdCtx, ConsoleLine, HostEffects, Session, ViewIntent, Vfs } from "./types";
+import type { AuthChallenge, CmdCtx, ConsoleLine, EditTarget, HostEffects, Session, ViewIntent, Vfs } from "./types";
 import { COMMANDS } from "./commands";
 import { runPipeline } from "./kernel";
 import { createVfs } from "./vfs";
@@ -34,10 +34,10 @@ export interface OsRuntime {
   clearConsole(): void;
   /** Directorio de trabajo actual (alimenta el prompt). */
   cwd: string;
-  /** Markdown sintético de un artículo (para el mini-editor), o null. */
-  readMarkdown(id: string): string | null;
-  /** Guarda el markdown editado en el overlay (RAM) y repinta la vista. */
-  saveMarkdown(id: string, md: string): void;
+  /** Contenido a editar (markdown del artículo o texto del fichero), o null. */
+  readDoc(target: EditTarget): string | null;
+  /** Guarda lo editado (patch del artículo u overlay estático) y repinta la vista. */
+  saveDoc(target: EditTarget, content: string): void;
   /** Nonce que sube en cada cambio del VFS/vista (para re-render defensivo). */
   rev: number;
 }
@@ -208,19 +208,30 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
 
   const clearConsole = useCallback(() => setConsoleLines([]), []);
 
-  const readMarkdown = useCallback((id: string) => vfsRef.current?.toMarkdown(id) ?? null, []);
+  const readDoc = useCallback((target: EditTarget): string | null => {
+    const vfs = vfsRef.current;
+    if (!vfs) return null;
+    if (target.kind === "article") return vfs.toMarkdown(target.id);
+    return vfs.read(target.path)?.join("\n") ?? null;
+  }, []);
 
   // Guarda en el overlay (RAM) y refresca la vista actual con los datos nuevos.
-  const saveMarkdown = useCallback(
-    (id: string, md: string) => {
+  const saveDoc = useCallback(
+    (target: EditTarget, content: string) => {
       const vfs = vfsRef.current;
       if (!vfs) return;
-      vfs.patch(id, vfs.fromMarkdown(md));
-      bump();
-      if (lastIntentRef.current?.view === "article") {
-        void runInput(`article-loader ${id} | display`, false, false);
+      if (target.kind === "article") {
+        vfs.patch(target.id, vfs.fromMarkdown(content));
+        bump();
+        if (lastIntentRef.current?.view === "article") {
+          void runInput(`article-loader ${target.id} | display`, false, false);
+        } else {
+          void runInput("back", false, false);
+        }
       } else {
-        void runInput("back", false, false);
+        vfs.writeText(target.path, content);
+        bump();
+        void runInput(`display "${target.path}"`, false, false);
       }
     },
     [bump, runInput],
@@ -292,8 +303,8 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
     submitAuth,
     clearConsole,
     cwd,
-    readMarkdown,
-    saveMarkdown,
+    readDoc,
+    saveDoc,
     rev,
   };
 }

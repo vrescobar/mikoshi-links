@@ -16,6 +16,17 @@ import { linkPermalink } from "../../lib/urlState";
 
 const WAVES: Waveform[] = ["composite", "sine", "square", "sawtooth", "triangle", "pulse"];
 
+/** Paleta de acentos del comando `theme` (nombre → hex). `reset` vuelve al tema. */
+const THEMES: Record<string, string> = {
+  cyan: "#22d3ee",
+  teal: "#5eead4", // el de fábrica
+  green: "#22c55e",
+  neon: "#b6ff3a", // lima neón
+  red: "#ff4d5e",
+  ambar: "#ffb000",
+  amber: "#ffb000",
+};
+
 /** Días/horas legibles desde milisegundos. */
 export function humanizeUptime(ms: number): string {
   const totalMin = Math.max(0, Math.floor(ms / 60000));
@@ -64,6 +75,42 @@ function resolveArticle(ctx: CmdCtx, arg: string | undefined, what: string): Lin
   const link = ctx.vfs.get(id);
   if (!link) throw new Error(`${arg}: artículo no encontrado`);
   return link;
+}
+
+/** Un nodo del VFS resuelto desde un argumento, CLASIFICADO — la base de la
+ *  robustez de paths: cada comando decide qué hacer (o qué error dar) según el
+ *  tipo, en vez de fallar a ciegas. */
+type ShellNode =
+  | { kind: "article"; link: LinkItem; path: string }
+  | { kind: "image"; photo: { id: string; name: string; bytes: number }; path: string }
+  | { kind: "dir"; path: string; feed: boolean }
+  | { kind: "text"; path: string; editable: boolean }
+  | { kind: "missing"; path: string };
+
+const FEED_DIR_RE = /^\/feed(\/\d{4}-\d{2}-\d{2})?$/;
+
+/** Resuelve y CLASIFICA un argumento (id/slug o ruta) contra el VFS: artículo,
+ *  imagen, directorio, fichero de texto (editable o no) o inexistente. */
+function resolveNode(ctx: CmdCtx, arg: string): ShellNode {
+  // 1) artículo por id/slug pelado (sin barras)
+  if (!looksLikePath(arg)) {
+    const id = ctx.vfs.resolveId(arg);
+    const link = id ? ctx.vfs.get(id) : null;
+    if (id && link) return { kind: "article", link, path: ctx.vfs.pathOf(id) ?? arg };
+  }
+  const abs = resolvePath(ctx.session.cwd, arg);
+  // 2) artículo por ruta (estricta o feed-relativa)
+  const pid = ctx.vfs.idAtPath(arg) ?? ctx.vfs.idAtPath(abs);
+  const plink = pid ? ctx.vfs.get(pid) : null;
+  if (pid && plink) return { kind: "article", link: plink, path: ctx.vfs.pathOf(pid) ?? abs };
+  // 3) foto de ~/photos
+  const photo = ctx.vfs.imageAt(abs);
+  if (photo) return { kind: "image", photo, path: abs };
+  // 4) directorio / fichero de texto / nada
+  const st = ctx.vfs.stat(abs);
+  if (st?.type === "dir") return { kind: "dir", path: abs, feed: FEED_DIR_RE.test(abs) };
+  if (st?.type === "file") return { kind: "text", path: abs, editable: ctx.vfs.isEditable(abs) };
+  return { kind: "missing", path: arg };
 }
 
 export const COMMANDS: Command[] = [
@@ -198,7 +245,13 @@ export const COMMANDS: Command[] = [
       if (!positionals.length) throw new Error("uso: cat <fichero>");
       const lines: string[] = [];
       for (const p of positionals) {
-        const content = ctx.vfs.read(resolvePath(ctx.session.cwd, p));
+        const abs = resolvePath(ctx.session.cwd, p);
+        const st = ctx.vfs.stat(abs);
+        if (st?.type === "dir") {
+          lines.push(`cat: ${p}: Es un directorio`);
+          continue;
+        }
+        const content = ctx.vfs.read(abs);
         if (content === null) lines.push(`cat: ${p}: No existe el fichero o el directorio`);
         else lines.push(...content);
       }
@@ -367,12 +420,15 @@ export const COMMANDS: Command[] = [
       "  Carga SIEMPRE algo en el CRT, según lo que sea la ruta:",
       "    · un directorio del feed (/feed, /feed/<día>) → el índice",
       "    · un artículo (.md/.json o su slug) → la ficha dedicada",
+      "    · una foto de ~/photos → el visor de imágenes (glitch aleatorio)",
       "    · cualquier otro fichero (/etc/motd, all.md, rss.xml…) → visor de texto",
+      "    · un directorio normal → aviso en consola + SIGNAL LOST",
+      "    · una ruta inexistente → SIGNAL LOST (el «404» del CRT)",
       "  El botón «◂ ARCHIVO» para volver está siempre disponible.",
     ],
     run: (args, stdin, ctx) => {
-      // display <ruta>: sin stdin pero con argumento → resuelve el nodo y lo
-      // carga en el CRT. Es el reflejo exacto del ?display= de la URL.
+      // display <ruta>: sin stdin pero con argumento → resuelve y CLASIFICA el
+      // nodo, y carga lo que toque en el CRT. Reflejo exacto del ?display= de la URL.
       if (!stdin) {
         const { positionals } = parseArgs(args);
         const arg = positionals[0];
@@ -380,42 +436,35 @@ export const COMMANDS: Command[] = [
           ctx.print(["display: nada que mostrar — usa una tubería (… | display) o display <ruta>"]);
           return;
         }
-        const abs = resolvePath(ctx.session.cwd, arg);
-        // 1) ¿artículo? — por ruta ESTRICTA (idAtPath) o por id/slug pelado.
-        const id = looksLikePath(arg)
-          ? (ctx.vfs.idAtPath(arg) ?? ctx.vfs.idAtPath(abs))
-          : ctx.vfs.resolveId(arg);
-        if (id) {
-          const link = ctx.vfs.get(id);
-          if (link) {
-            ctx.display({ view: "article", link });
+        const node = resolveNode(ctx, arg);
+        switch (node.kind) {
+          case "article":
+            ctx.display({ view: "article", link: node.link });
             return;
-          }
+          case "image":
+            ctx.display({ view: "image", path: node.path, name: node.photo.name, fragmentId: node.photo.id });
+            return;
+          case "dir":
+            if (node.feed) {
+              // El feed (todo, o filtrado por día). Resetea los ejes de vista.
+              const day = node.path.match(/^\/feed\/(\d{4}-\d{2}-\d{2})$/)?.[1];
+              ctx.session.tag = null;
+              ctx.session.query = null;
+              ctx.session.page = 0;
+              showIndex(ctx, day ? ctx.vfs.records().filter((l) => l.day === day) : ctx.vfs.records());
+            } else {
+              // Un directorio normal no se "muestra": aviso + SIGNAL LOST.
+              ctx.print([`display: ${arg}: es un directorio — no se puede mostrar`]);
+              ctx.display({ view: "signal-lost", path: arg });
+            }
+            return;
+          case "text":
+            ctx.display({ view: "text", path: node.path, lines: ctx.vfs.read(node.path) ?? [] });
+            return;
+          case "missing":
+            ctx.display({ view: "signal-lost", path: arg });
+            return;
         }
-        // 2) ¿una foto de ~/photos? → visor de imágenes con glitch aleatorio.
-        const img = ctx.vfs.imageAt(abs);
-        if (img) {
-          ctx.display({ view: "image", path: abs, name: img.name, fragmentId: img.id });
-          return;
-        }
-        // 3) ¿directorio? → el feed (índice). Un día concreto filtra ese día.
-        const st = ctx.vfs.stat(abs);
-        if (st?.type === "dir") {
-          const day = abs.match(/^\/feed\/(\d{4}-\d{2}-\d{2})$/)?.[1];
-          const links = day ? ctx.vfs.records().filter((l) => l.day === day) : ctx.vfs.records();
-          ctx.session.page = 0;
-          showIndex(ctx, links);
-          return;
-        }
-        // 4) cualquier otro fichero legible → visor de texto genérico en el CRT.
-        const content = ctx.vfs.read(abs);
-        if (content !== null) {
-          ctx.display({ view: "text", path: abs, lines: content });
-          return;
-        }
-        // 5) ruta errónea / nada que visualizar → SIGNAL LOST (el "404" del CRT).
-        ctx.display({ view: "signal-lost", path: arg });
-        return;
       }
       if (stdin.kind === "record") {
         ctx.display({ view: "article", link: stdin.link });
@@ -471,14 +520,22 @@ export const COMMANDS: Command[] = [
     summary: "abre un artículo (open <id|ruta>) o el original (open --external …)",
     run: (args, _stdin, ctx) => {
       const { positionals, flags } = parseArgs(args, ["external"]);
-      const link = resolveArticle(ctx, positionals[0], "open");
+      const arg = positionals[0];
+      if (!arg) throw new Error("uso: open <id|ruta>");
+      const node = resolveNode(ctx, arg);
+      if (node.kind !== "article") {
+        if (node.kind === "image") throw new Error(`${arg}: es una imagen — prueba: display ${arg}`);
+        if (node.kind === "dir") throw new Error(`${arg}: es un directorio — prueba: display ${arg}`);
+        if (node.kind === "text") throw new Error(`${arg}: no es un artículo — prueba: display ${arg}`);
+        throw new Error(`${arg}: no existe el fichero o el directorio`);
+      }
       if (flags.external) {
-        ctx.fx.openExternal(link.url);
-        return { kind: "text", lines: [`abriendo ${link.url}`] };
+        ctx.fx.openExternal(node.link.url);
+        return { kind: "text", lines: [`abriendo ${node.link.url}`] };
       }
       // Emite el registro a stdout: el tail (o `| display`) pinta la ficha. Único
       // punto de render → `open x` y `open x | display` no duplican la ficha.
-      return { kind: "record", link };
+      return { kind: "record", link: node.link };
     },
   },
   {
@@ -495,8 +552,9 @@ export const COMMANDS: Command[] = [
       if (!target) throw new Error("uso: links <url|id>");
       let url = target;
       if (!/^https?:\/\//i.test(target)) {
-        const link = resolveArticle(ctx, target, "links");
-        url = link.url;
+        const node = resolveNode(ctx, target);
+        if (node.kind !== "article") throw new Error(`${target}: no es una URL ni un artículo`);
+        url = node.link.url;
       }
       ctx.fx.openExternal(url);
       return { kind: "text", lines: [`links: abriendo ${url} …`] };
@@ -523,8 +581,11 @@ export const COMMANDS: Command[] = [
     name: "link",
     summary: "imprime el permalink (?display=…) de un artículo (link <id> | xclip copia)",
     run: (args, _stdin, ctx) => {
-      const link = resolveArticle(ctx, parseArgs(args).positionals[0], "link");
-      const url = linkPermalink(ctx.vfs.pathOf(link.id) ?? link.id);
+      const arg = parseArgs(args).positionals[0];
+      if (!arg) throw new Error("uso: link <id|ruta>");
+      const node = resolveNode(ctx, arg);
+      if (node.kind !== "article") throw new Error(`${arg}: no es un artículo`);
+      const url = linkPermalink(ctx.vfs.pathOf(node.link.id) ?? node.link.id);
       return { kind: "text", lines: [url] };
     },
   },
@@ -532,24 +593,87 @@ export const COMMANDS: Command[] = [
     name: "rm",
     summary: "borra un artículo de ESTA sesión (en memoria; F5 lo restaura)",
     run: (args, _stdin, ctx) => {
-      const { positionals } = parseArgs(args);
-      const link = resolveArticle(ctx, positionals[0], "rm");
-      ctx.vfs.rm(link.id);
-      ctx.print([`rm: '${link.id}' eliminado de esta sesión — F5 lo restaura`]);
+      const arg = parseArgs(args).positionals[0];
+      if (!arg) throw new Error("uso: rm <id|ruta>");
+      const node = resolveNode(ctx, arg);
+      if (node.kind !== "article") {
+        if (node.kind === "dir") throw new Error(`${arg}: es un directorio`);
+        if (node.kind === "missing") throw new Error(`${arg}: no existe el fichero o el directorio`);
+        throw new Error(`${arg}: no se puede borrar (sólo los artículos del feed son mutables)`);
+      }
+      ctx.vfs.rm(node.link.id);
+      ctx.print([`rm: '${node.link.id}' eliminado de esta sesión — F5 lo restaura`]);
       showIndex(ctx, activeRecords(ctx));
     },
   },
   {
     name: "vi",
     aliases: ["nano", "edit", "vim"],
-    summary: "edita un artículo en memoria (mini-editor táctil)",
+    summary: "edita un artículo o un fichero de texto en memoria (mini-editor táctil)",
+    help: [
+      "uso: vi <fichero|artículo>",
+      "  abre el editor si la ruta EXISTE y es texto editable (artículo, /etc/motd,",
+      "  ~/README…). Una foto o un directorio no se editan; un generado (/feed/all.md,",
+      "  rss.xml) es de sólo lectura. F5 descarta los cambios.",
+    ],
     run: (args, _stdin, ctx) => {
-      const link = resolveArticle(ctx, parseArgs(args).positionals[0], "vi");
-      ctx.fx.openEditor(link.id);
+      const arg = parseArgs(args).positionals[0];
+      if (!arg) throw new Error("uso: vi <fichero|artículo>");
+      const node = resolveNode(ctx, arg);
+      switch (node.kind) {
+        case "article":
+          ctx.fx.openEditor({ kind: "article", id: node.link.id });
+          return;
+        case "text":
+          if (!node.editable) throw new Error(`${arg}: fichero generado de sólo lectura`);
+          ctx.fx.openEditor({ kind: "file", path: node.path });
+          return;
+        case "image":
+          throw new Error(`${arg}: es una imagen (binario), no se puede editar`);
+        case "dir":
+          throw new Error(`${arg}: es un directorio`);
+        case "missing":
+          throw new Error(`${arg}: no existe el fichero o el directorio`);
+      }
     },
   },
 
   /* ── máquina / efectos ───────────────────────────────────────────── */
+  {
+    name: "theme",
+    aliases: ["accent", "color"],
+    summary: "cambia el color de acento del CRT en vivo (theme <color>)",
+    help: [
+      "uso: theme <color>",
+      `  colores: ${Object.keys(THEMES).join(", ")}`,
+      "  retematiza el CRT en tiempo real — sólo esta sesión; F5 restaura.",
+      "  theme         lista los colores disponibles",
+      "  theme reset   vuelve al acento de fábrica",
+      "  ej: theme ambar · theme neon · theme reset",
+    ],
+    run: (args, _stdin, ctx) => {
+      const name = (args[0] ?? "").toLowerCase();
+      if (!name || name === "--help" || name === "-h") {
+        return {
+          kind: "text",
+          lines: ["uso: theme <color>", `  colores: ${Object.keys(THEMES).join(", ")}`, "  theme reset vuelve al de fábrica"],
+        };
+      }
+      if (name === "reset" || name === "default") {
+        ctx.fx.setAccent(null);
+        return { kind: "text", lines: ["theme: acento restaurado (de fábrica)"] };
+      }
+      const hex = THEMES[name];
+      if (!hex) {
+        return {
+          kind: "text",
+          lines: [`theme: color desconocido: ${name}`, `  colores: ${Object.keys(THEMES).join(", ")}`],
+        };
+      }
+      ctx.fx.setAccent(hex);
+      return { kind: "text", lines: [`theme: acento → ${name} (${hex})`] };
+    },
+  },
   {
     name: "scope",
     summary: "cambia la figura del osciloscopio (scope --help)",
@@ -607,7 +731,7 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "soulkiller",
-    summary: "··· no lo ejecutes ···",
+    summary: "haz un backup de tu alma",
     run: (_args, _stdin, ctx) => {
       ctx.fx.soulkiller();
       return {

@@ -130,7 +130,17 @@ muerta) y **cada interacción es un comando**. Arquitectura, toda en
   Flavor cyberpunk fiel-al-shell: `uname` (kernel **Arasaka**, `-a` completo) y
   `sudo`/`su` que **piden contraseña pero NUNCA hay una válida** — vía
   `ctx.requestAuth(...)` la consola entra en modo password (entrada enmascarada) y
-  todo intento falla (`Sorry, try again.` / `Authentication failure`).
+  todo intento falla (`Sorry, try again.` / `Authentication failure`). `theme <color>`
+  (cyan/teal/green/neon/red/ambar · `reset`) retematiza el acento en vivo (CSS vars
+  en :root vía `fx.setAccent`; F5 restaura).
+  **Robustez de paths**: `resolveNode(ctx, arg)` clasifica todo argumento (artículo
+  / imagen / dir / texto-editable / inexistente) y cada comando decide o da un error
+  unix claro (no falla a ciegas): `display` de un dir normal → aviso + signal-lost;
+  `vi`/`nano`/`edit` editan CUALQUIER fichero de texto editable (artículos vía
+  `patch`; estáticos como `/etc/motd`, `~/README` vía `staticOverlay` en RAM, F5
+  restaura) y rechazan con mensaje fotos (binario), directorios, generados
+  (sólo-lectura) e inexistentes. El editor es genérico: `EditTarget` = `{article,id}`
+  | `{file,path}`.
 - `osRuntime.ts` — `useOsRuntime`: carga corpus, `dispatch(cmd)`, viewIntent,
   consola, sync de URL/popstate, read/saveMarkdown.
 - `MikoshiShell.tsx` — `ShellProvider`/`useShell`: HostEffects + Matrix + editor +

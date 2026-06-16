@@ -6,34 +6,42 @@
 // restaura); cancelar descarta. Ctrl/Cmd+Enter guarda, Esc cancela.
 // 🔒 Fat-client: jamás escribe al servidor; sólo muta RAM del navegador.
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { EditTarget } from "./types";
 import { Overlay } from "../../components/fx/Overlay";
 import styles from "./MiniEditor.module.css";
 
 export interface MiniEditorProps {
-  /** Id del artículo en edición (null = cerrado). */
-  id: string | null;
-  read(id: string): string | null;
-  save(id: string, md: string): void;
+  /** Qué se edita (null = cerrado): un artículo o un fichero de texto. */
+  target: EditTarget | null;
+  read(target: EditTarget): string | null;
+  save(target: EditTarget, content: string): void;
   onClose(): void;
 }
 
-export function MiniEditor({ id, read, save, onClose }: MiniEditorProps) {
+/** Etiqueta legible del destino (para el título del overlay). */
+function labelOf(target: EditTarget): string {
+  return target.kind === "article"
+    ? `${target.id.slice(0, 8)}…`
+    : (target.path.split("/").filter(Boolean).pop() ?? target.path);
+}
+
+export function MiniEditor({ target, read, save, onClose }: MiniEditorProps) {
   const [text, setText] = useState("");
   const taRef = useRef<HTMLTextAreaElement>(null);
 
-  // Al abrir, carga el markdown del artículo.
+  // Al abrir, carga el contenido a editar.
   useEffect(() => {
-    if (id == null) return;
-    setText(read(id) ?? "");
+    if (target == null) return;
+    setText(read(target) ?? "");
     // foco diferido para no pelear con el montaje del overlay.
     const t = window.setTimeout(() => taRef.current?.focus(), 30);
     return () => window.clearTimeout(t);
-  }, [id, read]);
+  }, [target, read]);
 
-  if (id == null) return null;
+  if (target == null) return null;
 
   const commit = () => {
-    save(id, text);
+    save(target, text);
     onClose();
   };
 
@@ -46,11 +54,11 @@ export function MiniEditor({ id, read, save, onClose }: MiniEditorProps) {
   };
 
   return (
-    <Overlay title={`edit ${id}`} open onClose={onClose} labelId="mikoshi-editor">
+    <Overlay title={`edit ${labelOf(target)}`} open onClose={onClose} labelId="mikoshi-editor">
       <div class={styles.editor}>
         <p class={styles.hint}>
-          editando en memoria — <strong>F5 descarta</strong>. Edita el título y el
-          resumen; <kbd>⌘/Ctrl+Enter</kbd> guarda · <kbd>Esc</kbd> cancela.
+          editando en memoria — <strong>F5 descarta</strong>.{" "}
+          <kbd>⌘/Ctrl+Enter</kbd> guarda · <kbd>Esc</kbd> cancela.
         </p>
         <textarea
           ref={taRef}
@@ -61,7 +69,7 @@ export function MiniEditor({ id, read, save, onClose }: MiniEditorProps) {
           spellcheck={false}
           autocomplete="off"
           autocapitalize="off"
-          aria-label="Editor del artículo (markdown)"
+          aria-label="Editor de texto"
         />
         <div class={styles.actions}>
           <button type="button" class={styles.cancel} onClick={onClose}>

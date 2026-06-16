@@ -19,7 +19,7 @@ import { createContext } from "preact";
 import { useCallback, useContext, useMemo, useRef, useState } from "preact/hooks";
 import type { Waveform } from "../../components/fx/Oscilloscope";
 import type { BootLine } from "../../components/fx/BootSequence";
-import type { ConsoleLine, HostEffects, ViewIntent } from "./types";
+import type { ConsoleLine, EditTarget, HostEffects, ViewIntent } from "./types";
 import type { LinkItem, Tag } from "../../lib/api";
 import { useOsRuntime } from "./osRuntime";
 import { MiniEditor } from "./MiniEditor";
@@ -53,6 +53,43 @@ function legacyCopy(text: string): boolean {
     return ok;
   } catch {
     return false;
+  }
+}
+
+/** #rrggbb → [r,g,b], o null si no es un hex válido. */
+function hexToRgb(hex: string): [number, number, number] | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m || !m[1]) return null;
+  const n = Number.parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+// Vars de la familia accent y su alfa (espejo de theme.tokens.css). `theme` las
+// reescribe en :root para retematizar en vivo; reset las quita (vuelve al tema).
+const ACCENT_ALPHAS: Array<[string, number | null]> = [
+  ["--mks-accent", null],
+  ["--mks-accent-tint", 0.06],
+  ["--mks-accent-tint-2", 0.1],
+  ["--mks-accent-soft", 0.14],
+  ["--mks-accent-strong", 0.22],
+  ["--mks-accent-line", 0.3],
+  ["--mks-accent-glow", 0.6],
+];
+
+/** Aplica (o quita, si hex=null) el color de acento en :root, derivando toda la
+ *  familia --mks-accent-* del hex. Sólo CSS vars en RAM; F5 restaura. */
+function applyAccent(hex: string | null): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  if (!hex) {
+    for (const [v] of ACCENT_ALPHAS) root.style.removeProperty(v);
+    return;
+  }
+  const rgb = hexToRgb(hex);
+  if (!rgb) return;
+  const [r, g, b] = rgb;
+  for (const [v, a] of ACCENT_ALPHAS) {
+    root.style.setProperty(v, a === null ? hex : `rgba(${r}, ${g}, ${b}, ${a})`);
   }
 }
 
@@ -132,9 +169,9 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
   // arranca el colapso terminal (irreversible hasta F5).
   const [soulConfirmOpen, setSoulConfirmOpen] = useState(false);
   const [soulkillerActive, setSoulkillerActive] = useState(false);
-  // Editor (E6): id del artículo en edición, o null.
-  const [editorId, setEditorId] = useState<string | null>(null);
-  const closeEditor = useCallback(() => setEditorId(null), []);
+  // Editor (E6): qué se edita (artículo o fichero de texto), o null.
+  const [editorTarget, setEditorTarget] = useState<EditTarget | null>(null);
+  const closeEditor = useCallback(() => setEditorTarget(null), []);
 
   const powerTok = useRef(0);
   const bootTok = useRef(0);
@@ -186,7 +223,8 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
         }
         return legacyCopy(text);
       },
-      openEditor: (id) => setEditorId(id),
+      openEditor: (target) => setEditorTarget(target),
+      setAccent: (hex) => applyAccent(hex),
     }),
     [pressPower, triggerReboot, openSoulkiller],
   );
@@ -219,7 +257,7 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       {children}
       <SoulConfirm open={soulConfirmOpen} onConfirm={confirmSoulkiller} onCancel={cancelSoulkiller} />
       {soulkillerActive && <SoulkillerDecay />}
-      <MiniEditor id={editorId} read={os.readMarkdown} save={os.saveMarkdown} onClose={closeEditor} />
+      <MiniEditor target={editorTarget} read={os.readDoc} save={os.saveDoc} onClose={closeEditor} />
     </ShellContext.Provider>
   );
 }
