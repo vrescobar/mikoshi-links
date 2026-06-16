@@ -523,7 +523,7 @@ describe("uname / sudo / su", () => {
   test("uname imprime el kernel Arasaka; -a la identificación completa", async () => {
     const h = harness();
     await run(h, "uname");
-    expect(h.prints.join("\n")).toBe("Arasaka");
+    expect(h.prints.join("\n")).toBe("Arasaka 2.0.77-soulkiller-arasaka");
     const h2 = harness();
     await run(h2, "uname -a");
     expect(h2.prints.join("\n")).toContain("Arasaka mikoshi");

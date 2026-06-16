@@ -131,7 +131,7 @@ export const COMMANDS: Command[] = [
           ],
         };
       }
-      return { kind: "text", lines: ["Arasaka"] };
+      return { kind: "text", lines: ["Arasaka 2.0.77-soulkiller-arasaka"] };
     },
   },
   {
