@@ -13,7 +13,7 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useReducedMotion } from "../../lib/useReducedMotion";
-import { useFxEnabled, setFxEnabled } from "../../lib/fxPrefs";
+import { useFxEnabled } from "../../lib/fxPrefs";
 import { useShell } from "../../features/shell/MikoshiShell";
 import { NeonSign } from "./NeonSign";
 import styles from "./ConsoleFrame.module.css";
@@ -84,7 +84,7 @@ export function ConsoleFrame({
   // Easter egg: la micro-shell puede "pulsar" el botón de encendido (crt on/off,
   // soulkiller). Es una orden imperativa por token; el estado `powered` interno
   // sigue siendo la fuente de verdad, así el botón ⏻ manual no se ve afectado.
-  const { powerCmd } = useShell();
+  const { powerCmd, dispatch } = useShell();
 
   // Estado de encendido del tubo. Al alternar, anima la transición CRT clásica:
   // on = una línea brillante que se expande a imagen; off = la imagen colapsa a
@@ -146,11 +146,13 @@ export function ConsoleFrame({
   return (
     <div class={[styles.shell, fullscreen ? styles.fullscreen : "", className].filter(Boolean).join(" ")}>
       {/* Toggle de efectos visuales: modo plano y legible (apaga glitch/glow/
-          animaciones). Comparte estado con la orden `fx on|off`. */}
+          scanlines/animaciones). NO muta estado suelto: DESPACHA la orden por el
+          kernel (`fx on|off`), igual que toda acción de NetFeed, así se ve en la
+          consola como un comando ejecutado. */}
       <button
         type="button"
         class={[styles.fx, fxOn ? "" : styles.fxOff].filter(Boolean).join(" ")}
-        onClick={() => setFxEnabled(!fxOn)}
+        onClick={() => dispatch(fxOn ? "fx off" : "fx on")}
         aria-pressed={fxOn}
         aria-label={fxOn ? "Desactivar efectos visuales" : "Activar efectos visuales"}
         title={fxOn ? "Desactivar efectos visuales" : "Activar efectos visuales"}
