@@ -361,22 +361,6 @@ export function NetFeed() {
     ? "esc vuelve · `back`"
     : "/ busca · j/k ⏎ · i ficha · ◂ ▸ · ` consola";
 
-  // El afford "$_": enfoca la consola inline (la shell está siempre abajo).
-  const shellAfford = (
-    <button
-      type="button"
-      class={styles.shellAfford}
-      onClick={focusConsole}
-      title="enfocar la shell ( ` )"
-      aria-label="Enfocar la shell"
-    >
-      <span class={styles.shellAffordGlyph} aria-hidden="true">
-        $
-      </span>
-      <span class={styles.shellAffordCaret} aria-hidden="true" />
-    </button>
-  );
-
   const consoleFooter = (
     <Console
       lines={consoleLines}
@@ -688,9 +672,6 @@ export function NetFeed() {
                 {renderPager(true)}
               </div>
             )}
-
-            {/* El afford de la shell, discreto al pie del cuerpo. */}
-            <div class={styles.shellAffordRow}>{shellAfford}</div>
           </div>
         )}
       </ConsoleFrame>
