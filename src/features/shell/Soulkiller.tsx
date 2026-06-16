@@ -12,9 +12,9 @@
 //     revierte hasta que el usuario refresca (F5). Cero persistencia, claro.
 //
 // 🔒 Fat-client: todo es estado React en RAM; un F5 lo borra. No toca backend.
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { useReducedMotion } from "../../lib/useReducedMotion";
-import { play } from "../../lib/bleep";
+import { play, playFlatline } from "../../lib/bleep";
 import styles from "./Soulkiller.module.css";
 
 /* ── icono calavera (inline, mismo gesto que el SkullIcon de mikoshi-design) ── */
@@ -48,6 +48,11 @@ export interface SoulConfirmProps {
  *  "Abortar" cancelan; el foco entra en Abortar (la opción segura). */
 export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  // `dying`: tras pulsar [y], el panel glitchea ~0.5s (con el flatline ya
+  // sonando) antes de ceder paso a la desintegración. Esc/cancelar quedan
+  // bloqueados — es el punto de no retorno. dyingRef mantiene al listener al día.
+  const [dying, setDying] = useState(false);
+  const dyingRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -56,7 +61,7 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
     // Defer para ganar al render del backdrop; foco en la opción segura.
     const raf = requestAnimationFrame(() => cancelRef.current?.focus());
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !dyingRef.current) {
         e.preventDefault();
         onCancel();
       }
@@ -68,13 +73,31 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
     };
   }, [open, onCancel]);
 
+  // Si el modal se cierra (cancelado), rearma el estado para la próxima.
+  useEffect(() => {
+    if (!open) {
+      setDying(false);
+      dyingRef.current = false;
+    }
+  }, [open]);
+
   if (!open) return null;
+
+  const launch = () => {
+    if (dyingRef.current) return;
+    dyingRef.current = true;
+    setDying(true);
+    play("error", 0.6);
+    playFlatline(0.9); // el corazón se acelera y cae a la raya
+    // Deja respirar el glitch del panel antes de desintegrar la web.
+    window.setTimeout(onConfirm, 480);
+  };
 
   return (
     <div
       class={styles.backdrop}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onCancel();
+        if (e.target === e.currentTarget && !dying) onCancel();
       }}
     >
       <div
@@ -82,7 +105,7 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
         aria-modal="true"
         aria-labelledby="soul-confirm-title"
         aria-describedby="soul-confirm-desc"
-        class={styles.panel}
+        class={dying ? `${styles.panel} ${styles.panelDying}` : styles.panel}
       >
         <div class={styles.body}>
           <header class={styles.header}>
@@ -97,7 +120,7 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
             </div>
           </header>
           {/* Cuerpo en clave terminal: transcript de una shell, no prosa de
-              producto. El guiño de Johnny va en inglés, como susurro del sistema. */}
+              producto. */}
           <pre id="soul-confirm-desc" class={styles.term}>
             <span class={styles.prompt}>$ soulkiller --target=$USER --dest=mikoshi</span>
             {"\n\n"}
@@ -109,10 +132,8 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
               {"  "}WARN{"  "}proceso irreversible — el constructo puede corromperse.
             </span>
             {"\n\n"}
-            <span class={styles.wink}>{"  "}// "wake the fuck up, samurai." — J. Silverhand</span>
-            {"\n\n"}
             <span class={styles.ask}>
-              {"  "}?{"  "}¿ejecutar extracción de conciencia? [y/N]{" "}
+              {"  "}¿desea hacer un backup de su conciencia y subirlo a Mikoshi?{" "}
               <span class={styles.cursor} aria-hidden="true">
                 █
               </span>
@@ -123,6 +144,7 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
               ref={cancelRef}
               type="button"
               class={`${styles.btn} ${styles.btnCancel}`}
+              disabled={dying}
               onMouseEnter={() => play("hover", 0.18)}
               onClick={() => {
                 play("close", 0.5);
@@ -134,13 +156,11 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
             <button
               type="button"
               class={`${styles.btn} ${styles.btnConfirm}`}
+              disabled={dying}
               onMouseEnter={() => play("hover", 0.18)}
-              onClick={() => {
-                play("error", 0.6);
-                onConfirm();
-              }}
+              onClick={launch}
             >
-              [ y · flatline ]
+              [ y · Proceed ]
             </button>
           </footer>
         </div>
@@ -223,6 +243,61 @@ function CyanMatrix() {
   return <canvas ref={ref} class={styles.matrix} aria-hidden="true" />;
 }
 
+/* ── lectura por fases: el log de la extracción sobre la lluvia ────────────── */
+// Líneas con su instante (ms). La extracción se "narra" mientras la web muere;
+// el log queda por encima del velo y sobrevive en negro hasta el F5.
+interface DecayLine {
+  at: number;
+  text: string;
+  kind?: "cmd" | "ok" | "flat";
+}
+// Timings repartidos a lo largo de los ~15s de la agonía: el log se va
+// "cargando" paso a paso en paralelo a la lluvia matrix, hasta el negro final.
+const DECAY_LOG: DecayLine[] = [
+  { at: 300, text: "> soulkiller --attach pid:self", kind: "cmd" },
+  { at: 1400, text: "  scanning neural patterns ................ ok", kind: "ok" },
+  { at: 3200, text: "  mapping engram .... 23% .. 58% .. 91% .. 100%", kind: "ok" },
+  { at: 5400, text: "  compiling construct ..................... ok", kind: "ok" },
+  { at: 7400, text: "  uplink → mikoshi  [ arasaka secure ]", kind: "ok" },
+  { at: 9400, text: "  soul transfer ........................ 100%", kind: "ok" },
+  { at: 11600, text: "  ☠  F L A T L I N E", kind: "flat" },
+  { at: 14200, text: "  soul archived · mikoshi", kind: "ok" },
+];
+
+function classFor(kind: DecayLine["kind"]): string {
+  switch (kind) {
+    case "cmd":
+      return styles.logCmd;
+    case "flat":
+      return styles.logFlat;
+    default:
+      return styles.logOk;
+  }
+}
+
+/** Va revelando el log a lo largo de la agonía. Reduced-motion: lo vuelca de
+ *  golpe (sin temporización dramática). */
+function DecayReadout({ reduced }: { reduced: boolean }) {
+  const [n, setN] = useState(reduced ? DECAY_LOG.length : 0);
+
+  useEffect(() => {
+    if (reduced) return;
+    const timers = DECAY_LOG.map((line, i) =>
+      window.setTimeout(() => setN((cur) => Math.max(cur, i + 1)), line.at),
+    );
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [reduced]);
+
+  return (
+    <pre class={styles.readout} aria-hidden="true">
+      {DECAY_LOG.slice(0, n).map((line) => (
+        <div class={classFor(line.kind)}>{line.text}</div>
+      ))}
+      {n > 0 && n >= DECAY_LOG.length && <span class={styles.logCursor}>█</span>}
+    </pre>
+  );
+}
+
 /** El estado terminal: bloquea la página y la desintegra. No se revierte: vive
  *  hasta que el usuario refresca (no se desmonta por su cuenta). */
 export function SoulkillerDecay() {
@@ -246,6 +321,8 @@ export function SoulkillerDecay() {
       <div class={reduced ? styles.veilReduced : styles.veil} aria-hidden="true" />
       {/* La lluvia cyan, encima de todo (sólo letras, fondo transparente). */}
       {!reduced && <CyanMatrix />}
+      {/* El log de la extracción, por encima de todo y legible hasta el final. */}
+      <DecayReadout reduced={reduced} />
     </div>
   );
 }

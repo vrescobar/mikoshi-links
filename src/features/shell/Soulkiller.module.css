@@ -116,10 +116,6 @@
 .warn {
   color: var(--mks-danger, #ff5a72);
 }
-.wink {
-  color: var(--mks-text-dim, rgba(199, 212, 208, 0.5));
-  font-style: italic;
-}
 .ask {
   color: var(--mks-text-strong, #eafffb);
 }
@@ -232,6 +228,98 @@
   background: transparent;
 }
 
+/* el log de la extracción, por encima de todo (legible hasta el negro final). */
+.readout {
+  position: absolute;
+  left: clamp(12px, 5vw, 64px);
+  bottom: clamp(16px, 8vh, 80px);
+  z-index: 4;
+  margin: 0;
+  max-width: min(92vw, 64ch);
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-xs, 0.78rem);
+  line-height: 1.7;
+  pointer-events: none;
+  text-shadow: 0 0 8px currentColor;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.readout > div {
+  animation: soul-log-in 0.18s steps(2) both;
+}
+.logCmd {
+  color: var(--mks-accent, #5eead4);
+}
+.logOk {
+  color: #22d3ee;
+}
+.logFlat {
+  color: var(--mks-danger, #ff5a72);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-size: var(--mks-text-base, 1rem);
+  text-shadow: 0 0 14px var(--mks-danger-glow, rgba(255, 90, 114, 0.7));
+  animation: soul-log-in 0.18s steps(2) both, soul-flat-pulse 0.9s ease-in-out 3;
+}
+.logCursor {
+  color: #22d3ee;
+  animation: soul-cursor-blink 1s steps(1) infinite;
+}
+@keyframes soul-log-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes soul-flat-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* glitch del panel al pulsar [y]: sacudida + parpadeo + corte de canales RGB,
+   ~0.48s, justo antes de ceder paso a la desintegración. */
+.panelDying {
+  animation: soul-panel-die 0.48s steps(2, jump-none) forwards;
+  pointer-events: none;
+}
+@keyframes soul-panel-die {
+  0% {
+    transform: none;
+    filter: none;
+  }
+  15% {
+    transform: translate(-3px, 1px) skewX(-1.2deg);
+    filter: drop-shadow(4px 0 0 rgba(255, 90, 114, 0.8)) drop-shadow(-4px 0 0 rgba(34, 211, 238, 0.8));
+  }
+  30% {
+    transform: translate(4px, -2px) skewX(1.4deg);
+    filter: drop-shadow(-5px 0 0 rgba(255, 90, 114, 0.8)) drop-shadow(5px 0 0 rgba(34, 211, 238, 0.8));
+    opacity: 0.85;
+  }
+  48% {
+    transform: translate(-2px, 1px);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(2px, 0) scale(1.005);
+    filter: drop-shadow(3px 0 0 rgba(34, 211, 238, 0.7));
+  }
+  100% {
+    transform: none;
+    filter: none;
+    opacity: 0.92;
+  }
+}
+
 @keyframes soul-corrupt {
   0%   { backdrop-filter: blur(0px) hue-rotate(0deg) contrast(1) saturate(1); }
   18%  { backdrop-filter: blur(1px) hue-rotate(40deg) contrast(1.15) saturate(1.5); }
@@ -291,7 +379,19 @@
   .veil {
     animation: soul-veil 4s ease-in forwards;
   }
-  .cursor {
+  .cursor,
+  .logCursor {
+    animation: none;
+  }
+  /* el glitch del panel se vuelve un fundido instantáneo, sin sacudida. */
+  .panelDying {
+    animation: none;
+    opacity: 0.92;
+  }
+  .readout > div {
+    animation: none;
+  }
+  .logFlat {
     animation: none;
   }
 }

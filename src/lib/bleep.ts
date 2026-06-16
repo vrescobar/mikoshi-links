@@ -110,6 +110,57 @@ function playTone(ctx: AudioContext, tone: Tone, offset: number, volume: number)
   return tone.attack + tone.release;
 }
 
+/** Un blip puntual (monitor cardíaco) en `at` segundos absolutos del contexto. */
+function blip(ctx: AudioContext, freq: number, at: number, release: number, peak: number): void {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(freq, at);
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(peak, at + 0.004);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.001), at + 0.004 + release);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(at);
+  osc.stop(at + 0.004 + release + 0.02);
+}
+
+/** Tono continuo y plano (la "raya" del flatline) que se sostiene y se apaga. */
+function flat(ctx: AudioContext, freq: number, at: number, dur: number, peak: number): void {
+  // Dos osciladores ligeramente desafinados → el zumbido metálico del monitor.
+  for (const f of [freq, freq * 1.005]) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(f, at);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(peak, at + 0.05);
+    gain.gain.setValueAtTime(peak, at + dur - 0.6);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(at);
+    osc.stop(at + dur + 0.02);
+  }
+}
+
+/** El flatline del soulkiller: latidos del monitor que se aceleran, se
+ *  entrecortan y caen a un tono plano continuo. El sonido de "matar el alma".
+ *  No-op si el AudioContext aún no se ha desbloqueado. */
+export function playFlatline(volume = 1): void {
+  if (volume <= 0) return;
+  const ctx = getContext();
+  if (!ctx || ctx.state !== "running") return;
+  const t0 = ctx.currentTime + 0.02;
+  // Latidos acelerando (intervalos decrecientes): pánico → taquicardia.
+  const beats = [0, 0.62, 1.16, 1.56, 1.84, 2.04, 2.18, 2.28];
+  for (const dt of beats) {
+    blip(ctx, 988, t0 + dt, 0.085, 0.24 * volume);
+  }
+  // …y la raya: tono plano sostenido ~3.4s que se desvanece.
+  flat(ctx, 988, t0 + 2.42, 3.4, 0.16 * volume);
+}
+
 /** Reproduce un bleep. No-op si el contexto aún está suspendido (autoplay): el
  *  desbloqueo lo reanuda en el primer gesto y las llamadas posteriores suenan. */
 export function play(kind: BleepKind, volume = 1): void {
