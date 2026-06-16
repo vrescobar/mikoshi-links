@@ -7,8 +7,8 @@
 // la UI. 🔒 Fat-client: sólo lee api.ts; nunca escribe a ningún sitio.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { api, type LinkItem, type Tag } from "../../lib/api";
-import { readUrlState, writeUrlState, feedQuery } from "../../lib/urlState";
-import type { CmdCtx, ConsoleLine, HostEffects, Session, ViewIntent, Vfs } from "./types";
+import { readUrlState, writeUrlState, displayQuery } from "../../lib/urlState";
+import type { AuthChallenge, CmdCtx, ConsoleLine, HostEffects, Session, ViewIntent, Vfs } from "./types";
 import { COMMANDS } from "./commands";
 import { runPipeline } from "./kernel";
 import { createVfs } from "./vfs";
@@ -27,6 +27,10 @@ export interface OsRuntime {
   consoleLines: ConsoleLine[];
   /** Ejecuta una línea de órdenes. `echo` la imprime como entrada (def. true). */
   dispatch(input: string, opts?: { echo?: boolean }): Promise<void>;
+  /** Prompt vivo del desafío de contraseña en curso (`sudo`/`su`), o null. */
+  authPrompt: string | null;
+  /** Entrega un intento de contraseña al desafío activo (siempre falla). */
+  submitAuth(value: string): void;
   clearConsole(): void;
   /** Directorio de trabajo actual (alimenta el prompt). */
   cwd: string;
@@ -58,6 +62,15 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
   const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>(INTRO);
   const [cwd, setCwd] = useState(HOME);
   const [rev, setRev] = useState(0);
+  // Desafío de contraseña en curso (sudo/su). El prompt vivo va a estado (lo pinta
+  // la consola en modo password); la cuenta de intentos vive en un ref para leerla
+  // sincrónicamente al validar. NUNCA hay contraseña válida: todo intento falla.
+  const [authPrompt, setAuthPrompt] = useState<string | null>(null);
+  const authRef = useRef<(AuthChallenge & { attempts: number; max: number }) | null>(null);
+  const setAuth = useCallback((a: (AuthChallenge & { attempts: number; max: number }) | null) => {
+    authRef.current = a;
+    setAuthPrompt(a ? a.prompt : null);
+  }, []);
 
   const vfsRef = useRef<Vfs | null>(null);
   const sessionRef = useRef<Session>({
@@ -84,12 +97,15 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
   // de historial (para que "atrás" del navegador vuelva al índice).
   const syncUrl = useCallback((intent: ViewIntent | null) => {
     if (typeof window === "undefined" || !intent) return;
-    if (intent.view === "article") {
-      // La URL corresponde al fichero del VFS que se carga: ?feed=<día>/<slug>.md.
-      const path = vfsRef.current?.pathOf(intent.link.id);
-      const target = path ? feedQuery(path) : `?feed=${encodeURIComponent(intent.link.id)}`;
+    if (intent.view === "article" || intent.view === "text") {
+      // La URL corresponde al fichero que `display` cargó en el CRT: ?display=<ruta>.
+      const path =
+        intent.view === "article"
+          ? (vfsRef.current?.pathOf(intent.link.id) ?? intent.link.id)
+          : intent.path;
+      const target = displayQuery(path);
       if (window.location.search !== target) {
-        window.history.pushState({ view: "article" }, "", target);
+        window.history.pushState({ view: intent.view }, "", target);
       }
     } else {
       writeUrlState({ q: "", tag: intent.tag, page: intent.page });
@@ -126,17 +142,49 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
           if (lines.length) setConsoleLines((l) => [...l, ...lines.map((text) => ({ kind: "out" as const, text }))]);
         },
         clearScreen: () => setConsoleLines([]),
+        requestAuth: (challenge) => setAuth({ ...challenge, attempts: 0, max: 3 }),
       };
       await runPipeline(trimmed, ctx, COMMANDS);
       setCwd(session.cwd); // refleja `cd` en el prompt
       if (sync) syncUrl(lastIntentRef.current);
     },
-    [bump, syncUrl],
+    [bump, syncUrl, setAuth],
+  );
+
+  // Valida un intento de contraseña del desafío activo (sudo/su). No se hace eco
+  // de la contraseña (como un TTY real); sólo se imprime el resultado. NUNCA hay
+  // contraseña válida: tras `max` intentos el desafío termina en fallo.
+  const submitAuth = useCallback(
+    (value: string) => {
+      void value;
+      const a = authRef.current;
+      if (!a) return;
+      const fail = (line: string) =>
+        setConsoleLines((l) => [...l, { kind: "err" as const, text: line }]);
+      const next = a.attempts + 1;
+      if (a.program === "sudo") {
+        if (next >= a.max) {
+          fail(`sudo: ${a.max} incorrect password attempts`);
+          setAuth(null);
+        } else {
+          fail("Sorry, try again.");
+          authRef.current = { ...a, attempts: next };
+        }
+      } else {
+        fail("su: Authentication failure");
+        if (next >= a.max) setAuth(null);
+        else authRef.current = { ...a, attempts: next };
+      }
+    },
+    [setAuth],
   );
 
   const dispatch = useCallback(
-    (input: string, opts?: { echo?: boolean }) => runInput(input, opts?.echo ?? true),
-    [runInput],
+    (input: string, opts?: { echo?: boolean }) => {
+      if (authRef.current) setAuth(null); // un comando normal cancela el desafío
+      return runInput(input, opts?.echo ?? true);
+    },
+    [runInput, setAuth],
   );
 
   // Botón atrás/adelante del navegador: la URL es la fuente de verdad. Reproduce
@@ -147,7 +195,7 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
       const url = readUrlState();
       const session = sessionRef.current;
       session.page = url.page;
-      if (url.feed) void runInput(`article-loader "${url.feed}" | display`, false, false);
+      if (url.display) void runInput(`display "${url.display}"`, false, false);
       else if (url.tag) void runInput(`filter --tag "${url.tag}" | display`, false, false);
       else void runInput("article-index | display", false, false);
     };
@@ -191,8 +239,8 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
         const url = readUrlState();
         const session = sessionRef.current;
         session.page = url.page;
-        if (url.feed) {
-          await runInput(`article-loader "${url.feed}" | display`, false, false);
+        if (url.display) {
+          await runInput(`display "${url.display}"`, false, false);
         } else if (url.tag) {
           await runInput(`filter --tag "${url.tag}" | display`, false, false);
           if (url.page > 0) {
@@ -226,6 +274,8 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
     viewIntent,
     consoleLines,
     dispatch,
+    authPrompt,
+    submitAuth,
     clearConsole,
     cwd,
     readMarkdown,

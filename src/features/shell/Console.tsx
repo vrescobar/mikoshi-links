@@ -39,6 +39,10 @@ export interface ConsoleProps {
   hints?: string;
   /** Ref al input para enfocarlo desde fuera (tecla ` o /). */
   inputRef?: RefObject<HTMLInputElement>;
+  /** Prompt vivo del desafío de contraseña (`sudo`/`su`): enmascara la entrada. */
+  authPrompt?: string | null;
+  /** Entrega el intento de contraseña (siempre falla). */
+  submitAuth?(value: string): void;
 }
 
 export function Console({
@@ -51,8 +55,13 @@ export function Console({
   pill,
   hints,
   inputRef,
+  authPrompt,
+  submitAuth,
 }: ConsoleProps) {
-  const prompt = promptLabel(cwd);
+  // En modo password (sudo/su) el prompt vivo es el del desafío y la entrada se
+  // enmascara; al ENTER se entrega al validador (no a la shell) y siempre falla.
+  const authMode = Boolean(authPrompt);
+  const prompt = authPrompt ?? promptLabel(cwd);
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [histIdx, setHistIdx] = useState(-1);
@@ -86,14 +95,22 @@ export function Console({
     const raw = input;
     setInput("");
     setHistIdx(-1);
+    if (authMode) {
+      // No guardar la contraseña en el historial ni hacerle eco: entregar y fallar.
+      submitAuth?.(raw);
+      return;
+    }
     if (raw.trim()) setHistory((h) => [...h, raw]);
     dispatch(raw);
-  }, [input, dispatch]);
+  }, [input, dispatch, authMode, submitAuth]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Enter") {
       e.preventDefault();
       submit();
+    } else if (authMode) {
+      // Durante el desafío de contraseña no hay navegación por historial.
+      return;
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       if (!history.length) return;
@@ -168,7 +185,7 @@ export function Console({
           </span>
           <input
             ref={ref}
-            type="text"
+            type={authMode ? "password" : "text"}
             class={styles.input}
             value={input}
             onInput={(e) => setInput((e.target as HTMLInputElement).value)}
@@ -178,8 +195,8 @@ export function Console({
             autocomplete="off"
             autocorrect="off"
             autocapitalize="off"
-            aria-label="Línea de órdenes — escribe 'help'"
-            placeholder="help · article-index | filter --tag … | display"
+            aria-label={authMode ? "Contraseña" : "Línea de órdenes — escribe 'help'"}
+            placeholder={authMode ? "" : "help · article-index | filter --tag … | display"}
           />
         </div>
 

@@ -767,6 +767,41 @@
   padding: 2px 6px;
 }
 
+/* visor de texto genérico: cualquier fichero del VFS que no sea ficha/feed */
+.textPath {
+  margin-left: auto;
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  color: var(--mks-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 60%;
+}
+
+.textDoc {
+  position: relative;
+  z-index: 1;
+  background: color-mix(in srgb, var(--mks-bg-surface) 86%, transparent);
+  border: 1px solid var(--mks-accent-line);
+  border-radius: var(--mks-radius-lg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mks-accent) 12%, transparent),
+    inset 0 0 80px rgba(0, 0, 0, 0.45), var(--mks-shadow-soft);
+  padding: var(--mks-space-6);
+  animation: global(mks-cascade-in) var(--mks-dur-cine-fast) var(--mks-ease-cine) both;
+}
+
+.textPre {
+  margin: 0;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-xs);
+  line-height: 1.55;
+  color: var(--mks-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
 /* la tarjeta del dossier: misma chapa neón que la tabla del feed */
 .dossier {
   position: relative;

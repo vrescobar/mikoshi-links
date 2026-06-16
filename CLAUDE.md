@@ -90,11 +90,11 @@ muerta) y **cada interacción es un comando**. Arquitectura, toda en
   mutación EN RAM** (`rm`/`patch`); ficheros con **nombre legible** (slug del
   título, no UUID): `/feed/<día>/<slug>.{md,json}`, más `/feed/README` y
   `/feed/all.md`, `/etc/*`, `/home/*` (incl. `~/.bash_history`). `pathOf(id)` da la
-  ruta canónica y es la que la URL refleja como `?feed=<día>/<slug>.md`.
+  ruta canónica y es la que la URL refleja como `?display=/feed/<día>/<slug>.md`.
   **Resolución sandbox ESTRICTA — la clave del diseño:**
   - `idAtPath(absPath)` — **estricto**: SOLO `pathToId.get(normalize(path))`; sin
     slug-en-cualquier-sitio ni prepend mágico. Acepta la forma feed-relativa
-    `<día>/<slug>.md` del `?feed=` (sólo si NO empieza por `/`). Todas las ops de
+    `<día>/<slug>.md` del `?display=` (sólo si NO empieza por `/`). Todas las ops de
     filesystem (`ls`/`cat`/`stat`/`cd`/`tree`/`read`/`exists`) van por aquí, así
     `ls /2026-05-22/x.md` (sin `/feed`) → **error "No existe"**, no eco silencioso.
   - `resolveId(arg)` — **laxo pero sin barras**: id crudo, slug pelado o prefijo
@@ -111,9 +111,16 @@ muerta) y **cada interacción es un comando**. Arquitectura, toda en
   `article-loader <ruta>` SOLOS pintan la vista.
 - `commands.ts` — registro de órdenes (añadir una = una entrada aquí). Notas de
   comportamiento Unix-fiel: `open <id|ruta>` emite `{record}` (lo pinta el tail o
-  `| display`, nunca doble); `display <ruta>` abre la ficha del nodo en cwd;
-  `link <id>` **imprime** el permalink `?feed=…` a stdout (NO copia) y la copia
+  `| display`, nunca doble); **`display` carga SIEMPRE algo en el CRT** según la
+  ruta — directorio del feed (`/feed`, `/feed/<día>`) → índice; artículo → ficha;
+  **cualquier otro fichero** (`/etc/motd`, `all.md`, `rss.xml`, un `.json`) →
+  `{view:"text"}`, un **visor de texto genérico** con «◂ ARCHIVO» siempre a mano.
+  `link <id>` **imprime** el permalink `?display=…` a stdout (NO copia) y la copia
   real es `link <id> | xclip` (lo que despacha el botón "copiar permalink").
+  Flavor cyberpunk fiel-al-shell: `uname` (kernel **Arasaka**, `-a` completo) y
+  `sudo`/`su` que **piden contraseña pero NUNCA hay una válida** — vía
+  `ctx.requestAuth(...)` la consola entra en modo password (entrada enmascarada) y
+  todo intento falla (`Sorry, try again.` / `Authentication failure`).
 - `osRuntime.ts` — `useOsRuntime`: carga corpus, `dispatch(cmd)`, viewIntent,
   consola, sync de URL/popstate, read/saveMarkdown.
 - `MikoshiShell.tsx` — `ShellProvider`/`useShell`: HostEffects + Matrix + editor +
@@ -124,8 +131,9 @@ muerta) y **cada interacción es un comando**. Arquitectura, toda en
 🔒 **Regla de oro fat-client:** todo corre en el navegador; sólo se **lee** vía
 `api.ts`; `rm`/`vi`/`patch` mutan únicamente el overlay en RAM; **F5 lo restaura**.
 Cero backend, cero persistencia, cero credenciales en el cliente. El esquema de URL
-`?feed=<día>/<slug>.md` (con compat de entrada del viejo `?link=<uuid>`) mapea 1:1
-con el fichero del VFS, resuelto por ruta ESTRICTA. Cada acción de usuario (paginar,
+`?display=<ruta>` (equivale a teclear `display <ruta>`; con compat de entrada de los
+viejos `?feed=<ruta>` y `?link=<uuid>`) mapea 1:1 con el fichero del VFS, resuelto
+por ruta ESTRICTA. Cada acción de usuario (paginar,
 filtrar tag, abrir ficha, volver, abrir original, copiar permalink→`link|xclip`,
 buscar, teclado h/l/j/k/i/Esc/\`) se traduce a un comando despachado por el kernel,
 no a `setState` suelto. Tests del motor: `bun test ./src/features/shell`. Trabajo en

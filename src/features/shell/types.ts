@@ -14,10 +14,21 @@ export type Stream =
   | { kind: "record"; link: LinkItem }
   | { kind: "text"; lines: string[] };
 
-/** Lo que el viewport pinta — lo fija la orden `display`. */
+/** Lo que el viewport pinta — lo fija la orden `display`. La orden carga SIEMPRE
+ *  algo en el CRT: un día/feed → índice; un artículo → ficha; cualquier otro
+ *  fichero → visor de texto genérico (con "volver al archivo" siempre a mano). */
 export type ViewIntent =
   | { view: "index"; links: LinkItem[]; page: number; tag: string | null }
-  | { view: "article"; link: LinkItem };
+  | { view: "article"; link: LinkItem }
+  | { view: "text"; path: string; lines: string[] };
+
+/** Desafío de contraseña interactivo (`sudo`/`su`). En esta máquina NO hay
+ *  contraseña válida: la consola enmascara la entrada y siempre acaba en fallo. */
+export interface AuthChallenge {
+  program: "sudo" | "su";
+  /** Texto del prompt vivo mientras se teclea la contraseña. */
+  prompt: string;
+}
 
 /** Una línea del scrollback de la consola inferior. */
 export interface ConsoleLine {
@@ -74,6 +85,9 @@ export interface CmdCtx {
   print(lines: string[]): void;
   /** Limpia el scrollback de la consola (`clear`). */
   clearScreen(): void;
+  /** Inicia un desafío de contraseña interactivo (`sudo`/`su`). En esta máquina
+   *  no hay contraseña válida: la consola enmascara la entrada y SIEMPRE falla. */
+  requestAuth(challenge: AuthChallenge): void;
 }
 
 /** Una orden = una función JS que opera sobre el VFS / la sesión / los efectos. */
@@ -105,7 +119,7 @@ export interface Vfs {
    *  NO resuelve rutas: para rutas usa `idAtPath`. Devuelve null si no casa. */
   resolveId(idOrSlug: string): string | null;
   /** Id del artículo en una ruta absoluta EXACTA (estricto), o null. NO usa slug
-   *  suelto. Soporta también la forma feed-relativa "<día>/<slug>.md" del ?feed=. */
+   *  suelto. Soporta también la forma feed-relativa "<día>/<slug>.md" del ?display=. */
   idAtPath(absPath: string): string | null;
   /** Ruta canónica del VFS para un id: /feed/<día>/<slug>.md, o null. */
   pathOf(id: string): string | null;

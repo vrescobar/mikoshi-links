@@ -2,7 +2,7 @@
 //
 // Se monta en cada arranque desde el corpus de la REST API (api.allLinks). Cada
 // enlace es un fichero bajo /feed/<día>/<slug>.md (slug = título legible) con su
-// gemelo .json en crudo; el mismo <slug> alimenta el ?feed= de la URL.
+// gemelo .json en crudo; esa ruta alimenta el ?display= de la URL.
 // Las mutaciones (rm, patch desde el editor) viven en un OVERLAY EN MEMORIA: no
 // tocan el servidor, ni la BD, ni localStorage. F5 reconstruye el VFS prístino.
 //
@@ -192,7 +192,7 @@ export function createVfs(corpus: LinkItem[]): Vfs {
 
   // idAtPath: ESTRICTO. Sólo casa rutas que existen en pathToId. Acepta una ruta
   // absoluta del VFS (/feed/<día>/<slug>.{md,json}) o —si NO empieza por "/"— la
-  // forma feed-relativa "<día>/<slug>.md" que transporta el ?feed= de la URL.
+  // forma feed-relativa "<día>/<slug>.md" que transporta el ?display= de la URL.
   const idAtPath = (absPath: string): string | null => {
     const t = getTables();
     const norm = normalizePath(absPath);
@@ -230,7 +230,8 @@ export function createVfs(corpus: LinkItem[]): Vfs {
       "  rm <titulo>.md           bórralo de esta sesión",
       "  grep <texto>             búscalo en todo el archivo",
       "",
-      "La URL de la página sigue al artículo abierto:  ?feed=<día>/<titulo>.md",
+      "La URL de la página refleja lo que cargas:  ?display=/feed/<día>/<titulo>.md",
+      "  display /etc/motd     visor de texto · display /feed     vuelve al índice",
       "Nada de esto toca el servidor. Eres johnny y esta sesión es tuya.",
     ].join("\n");
   };

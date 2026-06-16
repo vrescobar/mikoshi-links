@@ -53,7 +53,7 @@ function resolveArticle(ctx: CmdCtx, arg: string | undefined, what: string): Lin
   if (!arg) throw new Error(`uso: ${what} <id|ruta>`);
   let id: string | null;
   if (looksLikePath(arg)) {
-    // Ruta: prueba primero la feed-relativa cruda (?feed=<día>/<slug>.md), luego
+    // Ruta: prueba primero la feed-relativa cruda (?display=<día>/<slug>.md), luego
     // la absoluta resuelta contra el cwd. Ambas van por idAtPath (ESTRICTO).
     id = ctx.vfs.idAtPath(arg) ?? ctx.vfs.idAtPath(resolvePath(ctx.session.cwd, arg));
     if (!id) throw new Error(`${arg}: No existe el fichero o el directorio`);
@@ -111,6 +111,52 @@ export const COMMANDS: Command[] = [
     name: "hostname",
     summary: "nombre de la máquina",
     run: () => ({ kind: "text", lines: ["mikoshi"] }),
+  },
+  {
+    name: "uname",
+    summary: "información del kernel (Arasaka)",
+    help: [
+      "uso: uname [-a]",
+      "  imprime el nombre del kernel; -a vuelca toda la identificación.",
+    ],
+    run: (args) => {
+      // -a / --all vuelca todo; el parser sólo conoce `--`, así que miramos también
+      // la forma corta `-a` cruda en los argumentos.
+      const { flags } = parseArgs(args, ["all"]);
+      if (flags.all || args.includes("-a")) {
+        return {
+          kind: "text",
+          lines: [
+            "Arasaka mikoshi 2.0.77-soulkiller-arasaka #1 SMP PREEMPT aarch64 Mikoshi/Netfeed Arasaka/Linux",
+          ],
+        };
+      }
+      return { kind: "text", lines: ["Arasaka"] };
+    },
+  },
+  {
+    name: "sudo",
+    summary: "ejecuta como root — pide contraseña (aquí root es un mito)",
+    help: [
+      "uso: sudo <orden>",
+      "  pide la contraseña de johnny. En esta máquina nadie la tiene:",
+      "  ningún intento es válido. root no existe en Arasaka.",
+    ],
+    run: (_args, _stdin, ctx) => {
+      ctx.requestAuth({ program: "sudo", prompt: "[sudo] password for johnny:" });
+    },
+  },
+  {
+    name: "su",
+    summary: "cambia de usuario — pide contraseña (nunca válida)",
+    help: [
+      "uso: su [usuario]",
+      "  pide la contraseña del usuario destino. No hay contraseña válida:",
+      "  esta sesión es de johnny y de nadie más.",
+    ],
+    run: (_args, _stdin, ctx) => {
+      ctx.requestAuth({ program: "su", prompt: "Password:" });
+    },
   },
   {
     name: "uptime",
@@ -307,30 +353,50 @@ export const COMMANDS: Command[] = [
   {
     name: "display",
     aliases: ["view"],
-    summary: "pinta el stream o una ruta en el viewport (índice o ficha)",
+    summary: "carga un fichero/ruta en el CRT (feed, ficha o visor de texto)",
+    help: [
+      "uso: display <ruta>   ·   … | display",
+      "  Carga SIEMPRE algo en el CRT, según lo que sea la ruta:",
+      "    · un directorio del feed (/feed, /feed/<día>) → el índice",
+      "    · un artículo (.md/.json o su slug) → la ficha dedicada",
+      "    · cualquier otro fichero (/etc/motd, all.md, rss.xml…) → visor de texto",
+      "  El botón «◂ ARCHIVO» para volver está siempre disponible.",
+    ],
     run: (args, stdin, ctx) => {
-      // display <ruta>: sin stdin pero con argumento → lee el nodo en cwd.
+      // display <ruta>: sin stdin pero con argumento → resuelve el nodo y lo
+      // carga en el CRT. Es el reflejo exacto del ?display= de la URL.
       if (!stdin) {
         const { positionals } = parseArgs(args);
         const arg = positionals[0];
-        if (arg) {
-          const abs = resolvePath(ctx.session.cwd, arg);
-          const id = ctx.vfs.idAtPath(arg) ?? ctx.vfs.idAtPath(abs);
-          if (id) {
-            const link = ctx.vfs.get(id);
-            if (link) {
-              ctx.display({ view: "article", link });
-              return;
-            }
-          }
-          const st = ctx.vfs.stat(abs);
-          if (st?.type === "dir") throw new Error(`display: ${arg}: Es un directorio`);
-          const content = ctx.vfs.read(abs);
-          if (content === null) throw new Error(`display: ${arg}: No existe el fichero o el directorio`);
-          ctx.print(content);
+        if (!arg) {
+          ctx.print(["display: nada que mostrar — usa una tubería (… | display) o display <ruta>"]);
           return;
         }
-        ctx.print(["display: nada que mostrar — usa una tubería (… | display) o display <ruta>"]);
+        const abs = resolvePath(ctx.session.cwd, arg);
+        // 1) ¿artículo? — por ruta ESTRICTA (idAtPath) o por id/slug pelado.
+        const id = looksLikePath(arg)
+          ? (ctx.vfs.idAtPath(arg) ?? ctx.vfs.idAtPath(abs))
+          : ctx.vfs.resolveId(arg);
+        if (id) {
+          const link = ctx.vfs.get(id);
+          if (link) {
+            ctx.display({ view: "article", link });
+            return;
+          }
+        }
+        // 2) ¿directorio? → el feed (índice). Un día concreto filtra ese día.
+        const st = ctx.vfs.stat(abs);
+        if (st?.type === "dir") {
+          const day = abs.match(/^\/feed\/(\d{4}-\d{2}-\d{2})$/)?.[1];
+          const links = day ? ctx.vfs.records().filter((l) => l.day === day) : ctx.vfs.records();
+          ctx.session.page = 0;
+          showIndex(ctx, links);
+          return;
+        }
+        // 3) cualquier otro fichero → visor de texto genérico DENTRO del CRT.
+        const content = ctx.vfs.read(abs);
+        if (content === null) throw new Error(`${arg}: No existe el fichero o el directorio`);
+        ctx.display({ view: "text", path: abs, lines: content });
         return;
       }
       if (stdin.kind === "record") {
@@ -436,7 +502,7 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "link",
-    summary: "imprime el permalink (?feed=…) de un artículo (link <id> | xclip copia)",
+    summary: "imprime el permalink (?display=…) de un artículo (link <id> | xclip copia)",
     run: (args, _stdin, ctx) => {
       const link = resolveArticle(ctx, parseArgs(args).positionals[0], "link");
       const url = linkPermalink(ctx.vfs.pathOf(link.id) ?? link.id);

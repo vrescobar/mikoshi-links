@@ -121,6 +121,10 @@ export interface ShellState {
   /** La vista actual fijada por `display`. */
   viewIntent: ViewIntent | null;
   consoleLines: ConsoleLine[];
+  /** Prompt vivo del desafío de contraseña (`sudo`/`su`), o null si no hay. */
+  authPrompt: string | null;
+  /** Entrega un intento de contraseña al desafío activo (siempre falla). */
+  submitAuth(value: string): void;
   clearConsole(): void;
   /** Directorio de trabajo actual (para el prompt). */
   cwd: string;
@@ -140,6 +144,8 @@ const NOOP: ShellState = {
   dispatch: () => {},
   viewIntent: null,
   consoleLines: [],
+  authPrompt: null,
+  submitAuth: () => {},
   clearConsole: () => {},
   cwd: "/home/johnny",
   osReady: false,
@@ -253,6 +259,8 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       dispatch: (input, opts) => void os.dispatch(input, opts),
       viewIntent: os.viewIntent,
       consoleLines: os.consoleLines,
+      authPrompt: os.authPrompt,
+      submitAuth: os.submitAuth,
       clearConsole: os.clearConsole,
       cwd: os.cwd,
       osReady: os.ready,

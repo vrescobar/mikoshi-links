@@ -93,7 +93,7 @@ function fmtTs(iso: string): string {
 export function NetFeed() {
   const reduced = useReducedMotion();
   // El OS es la fuente de verdad: la vista, la consola y el corpus salen de aquí.
-  const { dispatch, viewIntent, consoleLines, clearConsole, cwd, scopeOverride, corpus, tags, osReady, osError, rev, bootReplay } =
+  const { dispatch, viewIntent, consoleLines, clearConsole, cwd, scopeOverride, corpus, tags, osReady, osError, rev, bootReplay, authPrompt, submitAuth } =
     useShell();
 
   // Estado puramente local de la GUI (no afecta a la shell).
@@ -136,6 +136,10 @@ export function NetFeed() {
   // ───────── vista derivada del viewIntent ─────────
   const detail = viewIntent?.view === "article" ? viewIntent.link : null;
   const viewingDetail = viewIntent?.view === "article";
+  // Visor de texto genérico: cualquier fichero del VFS que `display` cargó y que
+  // no es ni feed ni ficha (p. ej. /etc/motd, all.md, un .json). Siempre con vuelta.
+  const textView = viewIntent?.view === "text" ? viewIntent : null;
+  const viewingText = viewIntent?.view === "text";
   const indexLinks = viewIntent?.view === "index" ? viewIntent.links : [];
   const activeTag = viewIntent?.view === "index" ? viewIntent.tag : null;
   const page = viewIntent?.view === "index" ? viewIntent.page : 0;
@@ -184,7 +188,7 @@ export function NetFeed() {
   }, [detail, dispatch]);
   const copyPermalink = useCallback(
     (id: string) => {
-      // `link` imprime el permalink ?feed=… y `xclip` lo copia (Unix-fiel).
+      // `link` imprime el permalink ?display=… y `xclip` lo copia (Unix-fiel).
       dispatch(`link ${id} | xclip`);
       setCopiedId(id);
       setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1400);
@@ -212,8 +216,8 @@ export function NetFeed() {
   }, [highlightId, safePage, reduced]);
 
   // Atajos globales (ignorados al escribir). En la ficha sólo Esc (volver).
-  const live = useRef({ canPrev, canNext, visible, cursor: safeCursor, viewingDetail, closeDetail, dispatch });
-  live.current = { canPrev, canNext, visible, cursor: safeCursor, viewingDetail, closeDetail, dispatch };
+  const live = useRef({ canPrev, canNext, visible, cursor: safeCursor, viewingDetail, viewingText, closeDetail, dispatch });
+  live.current = { canPrev, canNext, visible, cursor: safeCursor, viewingDetail, viewingText, closeDetail, dispatch };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
@@ -222,7 +226,8 @@ export function NetFeed() {
         return;
       }
       const s = live.current;
-      if (s.viewingDetail) {
+      // Ficha y visor de texto son modales: sólo Esc (vuelve al archivo).
+      if (s.viewingDetail || s.viewingText) {
         if (e.key === "Escape") {
           e.preventDefault();
           s.closeDetail();
@@ -290,10 +295,13 @@ export function NetFeed() {
 
   const scopePing = rev + (scopeOverride?.ping ?? 0);
   const scopeWave = scopeOverride?.wave ?? FEED_WAVES[safePage % FEED_WAVES.length] ?? "pulse";
-  const pillText = viewingDetail
-    ? `FICHA${detail ? ` · ${detail.domain}` : ""}`
-    : `NETFEED · ${safePage + 1}/${pageCount}`;
-  const hints = viewingDetail
+  const textName = textView ? (textView.path.split("/").filter(Boolean).pop() ?? textView.path) : "";
+  const pillText = viewingText
+    ? `VISOR · ${textName}`
+    : viewingDetail
+      ? `FICHA${detail ? ` · ${detail.domain}` : ""}`
+      : `NETFEED · ${safePage + 1}/${pageCount}`;
+  const hints = viewingDetail || viewingText
     ? "esc vuelve · `back`"
     : "/ busca · j/k ⏎ · i ficha · ◂ ▸ · ` consola";
 
@@ -324,6 +332,8 @@ export function NetFeed() {
       pill={pillText}
       hints={hints}
       inputRef={consoleInputRef}
+      authPrompt={authPrompt}
+      submitAuth={submitAuth}
     />
   );
 
@@ -371,20 +381,27 @@ export function NetFeed() {
           />
         }
         brandSub={
-          viewingDetail
-            ? `FICHA${detail ? ` · ${detail.domain}` : ""}`
-            : `ARCHIVO · ${corpus.length} ENLACES`
+          viewingText
+            ? `VISOR · ${textName}`
+            : viewingDetail
+              ? `FICHA${detail ? ` · ${detail.domain}` : ""}`
+              : `ARCHIVO · ${corpus.length} ENLACES`
         }
         meta={
-          viewingDetail
+          viewingText
             ? [
-                { key: "reg", value: selectedIndex >= 0 ? `#${selectedIndex + 1}` : "—" },
-                { key: "de", value: corpus.length, optional: true },
+                { key: "fichero", value: textName },
+                { key: "líneas", value: textView?.lines.length ?? 0, optional: true },
               ]
-            : [
-                { key: "pág", value: `${safePage + 1}/${pageCount}` },
-                { key: "señales", value: indexLinks.length, optional: true },
-              ]
+            : viewingDetail
+              ? [
+                  { key: "reg", value: selectedIndex >= 0 ? `#${selectedIndex + 1}` : "—" },
+                  { key: "de", value: corpus.length, optional: true },
+                ]
+              : [
+                  { key: "pág", value: `${safePage + 1}/${pageCount}` },
+                  { key: "señales", value: indexLinks.length, optional: true },
+                ]
         }
         command={{
           label: "⌘K BUSCAR",
@@ -394,7 +411,9 @@ export function NetFeed() {
         footer={consoleFooter}
         overlay={booting ? <BootScreen extraLines={extraLines} onDone={onBootDone} /> : null}
       >
-        {viewingDetail ? (
+        {viewingText ? (
+          renderTextViewer()
+        ) : viewingDetail ? (
           renderDetail()
         ) : (
           <div class={styles.feedBody}>
@@ -617,6 +636,33 @@ export function NetFeed() {
       />
     </>
   );
+
+  // ───────── visor de texto genérico (cualquier fichero del VFS) ─────────
+  // `display <fichero>` que no es feed ni ficha cae aquí: se vuelca el contenido
+  // tal cual en el CRT, con la vuelta al archivo SIEMPRE disponible.
+  function renderTextViewer() {
+    return (
+      <div class={styles.detail}>
+        {!reduced && <div key={`t-${textView?.path ?? ""}`} class={styles.reloadFlash} aria-hidden="true" />}
+
+        <div class={styles.detailBar}>
+          <button type="button" class={styles.backBtn} onClick={closeDetail}>
+            ◂ ARCHIVO
+          </button>
+          <span class={styles.textPath} title={textView?.path}>
+            {textView?.path}
+          </span>
+          <span class={styles.detailKbd} aria-hidden="true">esc</span>
+        </div>
+
+        <div class={styles.textDoc}>
+          <span class={styles.bracketTL} aria-hidden="true" />
+          <span class={styles.bracketBR} aria-hidden="true" />
+          <pre class={styles.textPre}>{textView ? textView.lines.join("\n") : ""}</pre>
+        </div>
+      </div>
+    );
+  }
 
   // ───────── render de la FICHA dedicada (toda la metadata) ─────────
   function renderDetail() {

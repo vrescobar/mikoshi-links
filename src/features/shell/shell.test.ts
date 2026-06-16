@@ -73,6 +73,7 @@ function harness(corpus: LinkItem[] = CORPUS): TestHarness {
     display: (intent) => displays.push(intent),
     print: (lines) => prints.push(...lines),
     clearScreen: () => prints.push("<<clear>>"),
+    requestAuth: (c) => effects.push(`requestAuth:${c.program}`),
   };
   return { ctx, displays, prints, effects };
 }
@@ -469,6 +470,76 @@ describe("vfs sandbox unix-fiel (repros)", () => {
   });
 });
 
+describe("display carga SIEMPRE algo en el CRT", () => {
+  // Un fichero que no es feed ni ficha → visor de texto genérico (view:text).
+  test("display /etc/motd → visor de texto (no consola)", async () => {
+    const h = harness();
+    await run(h, "display /etc/motd");
+    const last = h.displays.at(-1);
+    expect(last?.view).toBe("text");
+    if (last?.view === "text") {
+      expect(last.path).toBe("/etc/motd");
+      expect(last.lines.join("\n")).toContain("Netfeed");
+    }
+    // No debe imprimirse a la consola: se carga en el CRT.
+    expect(h.prints.join("\n")).not.toContain("Netfeed");
+  });
+
+  test("display all.md (desde /feed) → visor de texto", async () => {
+    const h = harness();
+    h.ctx.session.cwd = "/feed";
+    await run(h, "display all.md");
+    expect(h.displays.at(-1)?.view).toBe("text");
+  });
+
+  // Un directorio del feed → el índice (feed).
+  test("display /feed → índice con todo el corpus", async () => {
+    const h = harness();
+    await run(h, "display /feed");
+    const last = h.displays.at(-1);
+    expect(last?.view).toBe("index");
+    if (last?.view === "index") expect(last.links).toHaveLength(CORPUS.length);
+  });
+
+  test("display /feed/<día> → índice sólo de ese día", async () => {
+    const h = harness();
+    await run(h, "display /feed/2026-06-10");
+    const last = h.displays.at(-1);
+    expect(last?.view).toBe("index");
+    if (last?.view === "index") {
+      expect(last.links.every((l) => l.day === "2026-06-10")).toBe(true);
+    }
+  });
+
+  test("display <ruta inexistente> → error unix, sin pintar", async () => {
+    const h = harness();
+    await run(h, "display /no/existe.txt");
+    expect(h.prints.join("\n")).toContain("No existe");
+    expect(h.displays).toHaveLength(0);
+  });
+});
+
+describe("uname / sudo / su", () => {
+  test("uname imprime el kernel Arasaka; -a la identificación completa", async () => {
+    const h = harness();
+    await run(h, "uname");
+    expect(h.prints.join("\n")).toBe("Arasaka");
+    const h2 = harness();
+    await run(h2, "uname -a");
+    expect(h2.prints.join("\n")).toContain("Arasaka mikoshi");
+    expect(h2.prints.join("\n")).toContain("aarch64");
+  });
+
+  test("sudo y su piden contraseña (requestAuth), nunca ejecutan", async () => {
+    const h = harness();
+    await run(h, "sudo rm -rf /");
+    expect(h.effects).toContain("requestAuth:sudo");
+    const h2 = harness();
+    await run(h2, "su root");
+    expect(h2.effects).toContain("requestAuth:su");
+  });
+});
+
 describe("transformaciones de stream", () => {
   test("head corta el índice", async () => {
     const h = harness();
@@ -497,12 +568,12 @@ describe("transformaciones de stream", () => {
 });
 
 describe("acciones de efectos", () => {
-  test("link <id> | xclip copia el permalink (?feed=…)", async () => {
+  test("link <id> | xclip copia el permalink (?display=…)", async () => {
     const h = harness();
     await run(h, "link a1 | xclip");
     const copy = h.effects.find((e) => e.startsWith("copy:"));
     expect(copy).toBeDefined();
-    expect(copy).toContain("?feed=");
+    expect(copy).toContain("?display=");
     expect(copy).toContain("rust-async.md");
   });
   test("xclip copia texto al portapapeles", async () => {
