@@ -12,14 +12,15 @@
 //     revierte hasta que el usuario refresca (F5). Cero persistencia, claro.
 //
 // 🔒 Fat-client: todo es estado React en RAM; un F5 lo borra. No toca backend.
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { useReducedMotion } from "../../lib/useReducedMotion";
+import { play } from "../../lib/bleep";
 import styles from "./Soulkiller.module.css";
 
 /* ── icono calavera (inline, mismo gesto que el SkullIcon de mikoshi-design) ── */
-function SkullIcon({ size = 52 }: { size?: number }) {
+function SkullIcon({ size = 52, class: className }: { size?: number; class?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" class={className}>
       <path
         d="M12 2C7.03 2 3 5.8 3 10.5c0 2.6 1.26 4.65 3.2 6.02V19a2 2 0 0 0 2 2h.8v-2.2h1.5V21h3v-2.2h1.5V21h.8a2 2 0 0 0 2-2v-2.48c1.94-1.37 3.2-3.42 3.2-6.02C21 5.8 16.97 2 12 2Z"
         fill="currentColor"
@@ -50,6 +51,8 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
 
   useEffect(() => {
     if (!open) return;
+    // Bleep de apertura "danger" — igual que el ConfirmPanel de mikoshi-design.
+    play("danger", 0.55);
     // Defer para ganar al render del backdrop; foco en la opción segura.
     const raf = requestAnimationFrame(() => cancelRef.current?.focus());
     const onKey = (e: KeyboardEvent) => {
@@ -103,14 +106,22 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
               ref={cancelRef}
               type="button"
               class={`${styles.btn} ${styles.btnCancel}`}
-              onClick={onCancel}
+              onMouseEnter={() => play("hover", 0.18)}
+              onClick={() => {
+                play("close", 0.5);
+                onCancel();
+              }}
             >
               Abortar
             </button>
             <button
               type="button"
               class={`${styles.btn} ${styles.btnConfirm}`}
-              onClick={onConfirm}
+              onMouseEnter={() => play("hover", 0.18)}
+              onClick={() => {
+                play("error", 0.6);
+                onConfirm();
+              }}
             >
               Ejecutar soulkiller
             </button>
@@ -199,6 +210,9 @@ function CyanMatrix() {
  *  hasta que el usuario refresca (no se desmonta por su cuenta). */
 export function SoulkillerDecay() {
   const reduced = useReducedMotion();
+  // A los 10s emerge la calavera roja sobre la lluvia: sin texto, sin caja, sin
+  // explicación. Sólo el icono.
+  const [showSkull, setShowSkull] = useState(false);
 
   // Mientras dure, congela el scroll del documento (la web ya no se opera).
   useEffect(() => {
@@ -207,6 +221,11 @@ export function SoulkillerDecay() {
     return () => {
       document.body.style.overflow = prev;
     };
+  }, []);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setShowSkull(true), 10000);
+    return () => window.clearTimeout(t);
   }, []);
 
   return (
@@ -218,6 +237,12 @@ export function SoulkillerDecay() {
       <div class={reduced ? styles.veilReduced : styles.veil} aria-hidden="true" />
       {/* La lluvia cyan, encima de todo (sólo letras, fondo transparente). */}
       {!reduced && <CyanMatrix />}
+      {/* A los 10s: la calavera roja, sola, sobre la lluvia. */}
+      {showSkull && (
+        <div class={styles.skull} aria-hidden="true">
+          <SkullIcon size={320} class={styles.skullSvg} />
+        </div>
+      )}
     </div>
   );
 }
