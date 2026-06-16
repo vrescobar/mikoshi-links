@@ -31,6 +31,17 @@ const PAGE_SIZE = 10;
 const BOOT_FLAG = "nsp:booted";
 const BOOT_REPLAY_CHANCE = 0.1;
 
+/** Longitud máxima del resumen en las tarjetas del índice, para que queden
+ *  compactas. La ficha dedicada lo muestra ENTERO; aquí se recorta. */
+const SUMMARY_MAX = 160;
+/** Recorta el resumen en el último espacio antes del límite y añade elipsis. */
+function truncateSummary(text: string): string {
+  if (text.length <= SUMMARY_MAX) return text;
+  const slice = text.slice(0, SUMMARY_MAX);
+  const cut = slice.lastIndexOf(" ");
+  return `${(cut > SUMMARY_MAX * 0.6 ? slice.slice(0, cut) : slice).trimEnd()}…`;
+}
+
 function decideInitialBoot(): boolean {
   try {
     const booted = localStorage.getItem(BOOT_FLAG) === "1";
@@ -626,7 +637,7 @@ export function NetFeed() {
                               onClick={() => openDetail(link.id)}
                               title="Ver ficha dedicada (toda la metadata)"
                             >
-                              {link.summary}
+                              {truncateSummary(link.summary)}
                             </button>
                           )}
                           <div class={styles.metaRow}>

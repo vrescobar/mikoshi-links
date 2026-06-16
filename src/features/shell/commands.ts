@@ -27,6 +27,10 @@ const THEMES: Record<string, string> = {
   amber: "#ffb000",
 };
 
+/** Acentos DISTINTOS de la paleta `theme` (sin alias duplicados). Lo usa el
+ *  accent aleatorio de cada carga de página (un color diferente al arrancar). */
+export const THEME_PALETTE: string[] = Array.from(new Set(Object.values(THEMES)));
+
 /** Días/horas legibles desde milisegundos. */
 export function humanizeUptime(ms: number): string {
   const totalMin = Math.max(0, Math.floor(ms / 60000));

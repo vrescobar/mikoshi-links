@@ -16,12 +16,13 @@
 // rm/edit mutan únicamente RAM; F5 lo restaura. Cero backend, cero persistencia.
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
-import { useCallback, useContext, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Waveform } from "../../components/fx/Oscilloscope";
 import type { BootLine } from "../../components/fx/BootSequence";
 import type { ConsoleLine, EditTarget, HostEffects, ViewIntent } from "./types";
 import type { LinkItem, Tag } from "../../lib/api";
 import { useOsRuntime } from "./osRuntime";
+import { THEME_PALETTE } from "./commands";
 import { MiniEditor } from "./MiniEditor";
 import { SoulConfirm, SoulkillerDecay } from "./Soulkiller";
 
@@ -228,6 +229,13 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
     }),
     [pressPower, triggerReboot, openSoulkiller],
   );
+
+  // Accent aleatorio en cada carga: la máquina "arranca" con un color distinto de
+  // la paleta `theme`. Sólo CSS vars en RAM; `theme reset`/F5 vuelven al de fábrica.
+  useEffect(() => {
+    const hex = THEME_PALETTE[Math.floor(Math.random() * THEME_PALETTE.length)];
+    if (hex) applyAccent(hex);
+  }, []);
 
   const os = useOsRuntime(hostFx);
 
