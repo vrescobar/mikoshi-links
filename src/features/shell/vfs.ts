@@ -110,12 +110,18 @@ const BASH_HISTORY = [
   "clear",
 ].join("\n");
 
+// Los engramas viven en Mikoshi, no aquí. /souls expone la rejilla pero el
+// contenido está sellado: leer un soul sólo devuelve la lápida.
+const SOUL_NAMES = ["johnny", "victor", "willyfrog", "vnk"] as const;
+const SOUL_SEALED = "- soul data cannot be shown here -";
+
 /** Ficheros estáticos del sistema (no derivados del corpus). */
 const STATIC_FILES: Record<string, string> = {
   "/etc/motd": MOTD,
   "/etc/salmorejo.conf": SALMOREJO_CONF,
   "/home/johnny/README": README,
   "/home/johnny/.bash_history": BASH_HISTORY,
+  ...Object.fromEntries(SOUL_NAMES.map((n) => [`/souls/${n}`, SOUL_SEALED])),
 };
 
 /** Construye un VFS sobre un corpus de enlaces. El corpus se asume ya ordenado
@@ -316,8 +322,9 @@ export function createVfs(corpus: LinkItem[], photos: Fragment[] = []): Vfs {
 
   const dirChildren = (path: string): string[] | null => {
     const norm = normalizePath(path);
-    if (norm === "/") return ["etc", "feed", "home"];
+    if (norm === "/") return ["etc", "feed", "home", "souls"];
     if (norm === "/etc") return ["motd", "salmorejo.conf"];
+    if (norm === "/souls") return [...SOUL_NAMES];
     if (norm === "/home") return ["johnny"];
     if (norm === "/home/johnny") return ["README", ".bash_history", "photos"];
     if (norm === PHOTOS_DIR) return photoNames.map((p) => p.name);
