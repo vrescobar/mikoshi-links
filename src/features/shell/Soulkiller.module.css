@@ -1,0 +1,255 @@
+/* Soulkiller — confirm "danger" + el colapso terminal de la web.
+   Réplica con tokens --mks-* del feedback-overlay--confirm de mikoshi-design. */
+
+/* ════════ el diálogo de confirmación (tono danger) ════════ */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--mks-z-modal, 100);
+  background: var(--mks-backdrop-strong, rgba(0, 0, 0, 0.74));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--mks-space-4);
+  backdrop-filter: blur(2px);
+  animation: soul-backdrop-in 0.16s ease-out;
+}
+
+.panel {
+  position: relative;
+  max-width: 520px;
+  width: 100%;
+  isolation: isolate;
+  padding: var(--mks-space-6) var(--mks-space-7) var(--mks-space-5);
+  background: var(--mks-frame-bg-danger, rgba(30, 10, 18, 0.96));
+  border: 1px solid var(--mks-danger, #ff5a72);
+  /* recorte octogonal: el gesto del FrameOctagon sin el SVG */
+  clip-path: polygon(
+    14px 0, calc(100% - 14px) 0, 100% 14px,
+    100% calc(100% - 14px), calc(100% - 14px) 100%,
+    14px 100%, 0 calc(100% - 14px), 0 14px
+  );
+  filter: drop-shadow(0 0 24px var(--mks-danger-glow, rgba(255, 90, 114, 0.55)))
+    drop-shadow(var(--mks-shadow-strong, 0 18px 50px rgba(0, 0, 0, 0.6)));
+  animation: soul-panel-in var(--mks-dur-cine-slow, 0.6s) var(--mks-ease-cine, ease) both;
+}
+
+.body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mks-space-5);
+}
+
+.header {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--mks-space-4);
+}
+
+.icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mks-danger, #ff5a72);
+  filter: drop-shadow(0 0 6px currentColor);
+  margin-top: 2px;
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mks-space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kicker {
+  margin: 0;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-xs);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--mks-danger, #ff5a72);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-display-sm, 1.5rem);
+  color: var(--mks-text-strong, #eafffb);
+  letter-spacing: var(--mks-tracking-wide, 0.04em);
+  line-height: 1.25;
+  text-transform: uppercase;
+  text-shadow: 0 0 12px var(--mks-danger-text-glow-soft, rgba(224, 122, 122, 0.4));
+}
+
+.description {
+  margin: 0;
+  font-family: var(--mks-font-sans);
+  font-size: var(--mks-text-base, 1rem);
+  color: var(--mks-text, #c7d4d0);
+  line-height: 1.6;
+}
+.description strong {
+  color: var(--mks-text-strong, #eafffb);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--mks-space-3);
+  padding-top: var(--mks-space-3);
+  border-top: 1px solid var(--mks-danger-line, rgba(255, 90, 114, 0.3));
+}
+
+.btn {
+  width: 100%;
+  justify-content: center;
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud, 0.1em);
+  text-transform: uppercase;
+  padding: 10px 14px;
+  border-radius: var(--mks-radius-sm, 4px);
+  cursor: pointer;
+  transition: box-shadow var(--mks-dur-fast) var(--mks-ease),
+    border-color var(--mks-dur-fast) var(--mks-ease),
+    background var(--mks-dur-fast) var(--mks-ease),
+    text-shadow var(--mks-dur-fast) var(--mks-ease);
+}
+
+.btnCancel {
+  color: var(--mks-text, #c7d4d0);
+  background: var(--mks-bg-surface, rgba(13, 20, 24, 0.7));
+  border: 1px solid var(--mks-border-strong, rgba(120, 140, 150, 0.4));
+}
+.btnCancel:hover,
+.btnCancel:focus-visible {
+  border-color: var(--mks-accent, #5eead4);
+  color: var(--mks-text-strong, #eafffb);
+  box-shadow: 0 0 8px var(--mks-accent-glow, rgba(94, 234, 212, 0.4));
+  outline: none;
+}
+
+.btnConfirm {
+  color: #fff;
+  background: var(--mks-danger-strong, rgba(255, 90, 114, 0.22));
+  border: 1px solid var(--mks-danger, #ff5a72);
+  text-shadow: 0 0 8px var(--mks-danger-glow, rgba(255, 90, 114, 0.55));
+}
+.btnConfirm:hover,
+.btnConfirm:focus-visible {
+  background: var(--mks-danger, #ff5a72);
+  box-shadow: 0 0 16px var(--mks-danger-glow, rgba(255, 90, 114, 0.55)),
+    inset 0 0 10px rgba(0, 0, 0, 0.3);
+  outline: none;
+}
+
+/* ════════ el colapso terminal (irreversible hasta F5) ════════ */
+
+.decay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000; /* por encima de todo: modal/overlay/CRT */
+  pointer-events: auto; /* captura y bloquea toda interacción con la web */
+  overflow: hidden;
+}
+
+/* corrupción: el backdrop-filter desconfigura progresivamente las letras de la
+   web (blur + viraje de tono + contraste) hasta hacerlas ilegibles. */
+.corrupt {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  backdrop-filter: blur(0px);
+  animation: soul-corrupt 16s linear forwards;
+}
+
+/* velo negro creciente: oscurece la web hasta apagarla por completo. */
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: #000;
+  opacity: 0;
+  animation: soul-veil 16s ease-in forwards;
+}
+
+/* la lluvia cyan, encima de todo y SIEMPRE visible (sólo letras). */
+.matrix {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: transparent;
+}
+
+@keyframes soul-corrupt {
+  0%   { backdrop-filter: blur(0px) hue-rotate(0deg) contrast(1) saturate(1); }
+  18%  { backdrop-filter: blur(1px) hue-rotate(40deg) contrast(1.15) saturate(1.5); }
+  45%  { backdrop-filter: blur(4px) hue-rotate(150deg) contrast(1.6) saturate(2.2); }
+  72%  { backdrop-filter: blur(9px) hue-rotate(260deg) contrast(2) saturate(1.2); }
+  100% { backdrop-filter: blur(18px) hue-rotate(360deg) contrast(2.6) saturate(0.1); }
+}
+
+@keyframes soul-veil {
+  0%   { opacity: 0; }
+  35%  { opacity: 0.12; }
+  70%  { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+
+@keyframes soul-backdrop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes soul-panel-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ════════ reduced-motion: sin lluvia ni parpadeo; la web igualmente muere ════════ */
+
+.corruptReduced {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  backdrop-filter: blur(6px) saturate(0.4);
+}
+.veilReduced {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: #000;
+  opacity: 0;
+  animation: soul-veil 4s ease-in forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop {
+    animation: none;
+    backdrop-filter: none;
+  }
+  .panel {
+    animation: none;
+  }
+  .corrupt {
+    animation: none;
+    backdrop-filter: blur(6px) saturate(0.4);
+  }
+  .veil {
+    animation: soul-veil 4s ease-in forwards;
+  }
+}

@@ -591,7 +591,10 @@ export const COMMANDS: Command[] = [
     summary: "··· no lo ejecutes ···",
     run: (_args, _stdin, ctx) => {
       ctx.fx.soulkiller();
-      return { kind: "text", lines: ["[SOULKILLER] enganchando construct… no cierres los ojos."] };
+      return {
+        kind: "text",
+        lines: ["[SOULKILLER] confirma el backup de conciencia en pantalla… no hay marcha atrás."],
+      };
     },
   },
 

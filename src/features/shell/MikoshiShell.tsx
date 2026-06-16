@@ -16,20 +16,14 @@
 // rm/edit mutan únicamente RAM; F5 lo restaura. Cero backend, cero persistencia.
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useMemo, useRef, useState } from "preact/hooks";
 import type { Waveform } from "../../components/fx/Oscilloscope";
 import type { BootLine } from "../../components/fx/BootSequence";
 import type { ConsoleLine, HostEffects, ViewIntent } from "./types";
 import type { LinkItem, Tag } from "../../lib/api";
 import { useOsRuntime } from "./osRuntime";
 import { MiniEditor } from "./MiniEditor";
-import { useReducedMotion } from "../../lib/useReducedMotion";
-import styles from "./MikoshiShell.module.css";
-
-/* ════════════════════════════════════════════════════════════════════════
- * MatrixRain — lluvia de glifos a pantalla completa (<canvas>).
- *   Mismo patrón que Oscilloscope: rAF + DPR + color leído del tema.
- * ════════════════════════════════════════════════════════════════════════ */
+import { SoulConfirm, SoulkillerDecay } from "./Soulkiller";
 
 /** Copia de respaldo para contextos NO seguros (http en una IP de LAN, p. ej.
  *  http://192.168.x.x:5173): ahí `navigator.clipboard` es undefined, así que se
@@ -62,73 +56,6 @@ function legacyCopy(text: string): boolean {
   }
 }
 
-function MatrixRain({ active }: { active: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    if (!active) return;
-    const canvas = ref.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const fontSize = 16;
-    const mono =
-      getComputedStyle(canvas).getPropertyValue("--mks-font-mono").trim() ||
-      "ui-monospace, monospace";
-    const accent = getComputedStyle(canvas).getPropertyValue("--mks-accent").trim() || "#5eead4";
-    const glyphs = "アァカサタナハマヤラワン0123456789::SILVERHAND:ARASAKA:SOULKILLER:JOHNNY:";
-
-    let w = 0;
-    let h = 0;
-    let cols = 0;
-    let drops: number[] = [];
-
-    const resize = () => {
-      w = window.innerWidth;
-      h = window.innerHeight;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      cols = Math.ceil(w / fontSize);
-      drops = Array.from({ length: cols }, () => Math.floor(Math.random() * -40));
-    };
-    resize();
-    window.addEventListener("resize", resize);
-
-    let raf = 0;
-    const frame = () => {
-      ctx.fillStyle = "rgba(4, 7, 10, 0.16)";
-      ctx.fillRect(0, 0, w, h);
-      ctx.font = `${fontSize}px ${mono}`;
-      for (let i = 0; i < cols; i += 1) {
-        const ch = glyphs.charAt(Math.floor(Math.random() * glyphs.length));
-        const row = drops[i] ?? 0;
-        const x = i * fontSize;
-        const y = row * fontSize;
-        ctx.fillStyle = "#e8fff8";
-        ctx.fillText(ch, x, y);
-        ctx.fillStyle = accent;
-        ctx.fillText(ch, x, y - fontSize);
-        drops[i] = y > h && Math.random() > 0.975 ? 0 : row + 1;
-      }
-      raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
-    };
-  }, [active]);
-
-  if (!active) return null;
-  return <canvas ref={ref} class={styles.matrix} aria-hidden="true" />;
-}
-
 /* ════════════════════════════════════════════════════════════════════════
  * Contexto: el estado del OS que consumen los componentes existentes.
  * ════════════════════════════════════════════════════════════════════════ */
@@ -145,7 +72,6 @@ export interface ShellState {
   scopeOverride: { wave: Waveform; ping: number } | null;
   powerCmd: PowerCmd | null;
   bootReplay: { token: number; extraLines: BootLine[] } | null;
-  matrixActive: boolean;
   // ── runtime del OS ──
   /** Ejecuta una línea de órdenes (lo usan los botones de NetFeed y el terminal). */
   dispatch(input: string, opts?: { echo?: boolean }): void;
@@ -171,7 +97,6 @@ const NOOP: ShellState = {
   scopeOverride: null,
   powerCmd: null,
   bootReplay: null,
-  matrixActive: false,
   dispatch: () => {},
   viewIntent: null,
   consoleLines: [],
@@ -193,36 +118,26 @@ export function useShell(): ShellState {
   return useContext(ShellContext);
 }
 
-const SILVERHAND_LINE: BootLine = {
-  text: "SilverhandEneagram.service ......... ",
-  status: "ok",
-};
-
 /* ════════════════════════════════════════════════════════════════════════
  * ShellProvider — orquesta efectos + runtime y lo expone por contexto.
  * ════════════════════════════════════════════════════════════════════════ */
 
 export function ShellProvider({ children }: { children: ComponentChildren }) {
-  const reduced = useReducedMotion();
   const [scopeOverride, setScopeOverride] = useState<{ wave: Waveform; ping: number } | null>(null);
   const [powerCmd, setPowerCmd] = useState<PowerCmd | null>(null);
   const [bootReplay, setBootReplay] = useState<{ token: number; extraLines: BootLine[] } | null>(
     null,
   );
-  const [matrixActive, setMatrixActive] = useState(false);
+  // Soulkiller: primero el diálogo de confirmación; sólo si el usuario confirma
+  // arranca el colapso terminal (irreversible hasta F5).
+  const [soulConfirmOpen, setSoulConfirmOpen] = useState(false);
+  const [soulkillerActive, setSoulkillerActive] = useState(false);
   // Editor (E6): id del artículo en edición, o null.
   const [editorId, setEditorId] = useState<string | null>(null);
   const closeEditor = useCallback(() => setEditorId(null), []);
 
   const powerTok = useRef(0);
   const bootTok = useRef(0);
-  const timers = useRef<number[]>([]);
-  useEffect(
-    () => () => {
-      timers.current.forEach((t) => clearTimeout(t));
-    },
-    [],
-  );
 
   const pressPower = useCallback((on: boolean) => {
     powerTok.current += 1;
@@ -234,22 +149,13 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
     setBootReplay({ token: bootTok.current, extraLines: extra });
   }, []);
 
-  const runSoulkiller = useCallback(() => {
-    if (reduced) {
-      triggerReboot([SILVERHAND_LINE]);
-      return;
-    }
-    const t0 = window.setTimeout(() => {
-      setMatrixActive(true);
-      pressPower(false);
-    }, 700);
-    const t1 = window.setTimeout(() => {
-      setMatrixActive(false);
-      pressPower(true);
-      triggerReboot([SILVERHAND_LINE]);
-    }, 700 + 2000);
-    timers.current.push(t0, t1);
-  }, [reduced, pressPower, triggerReboot]);
+  // `soulkiller` (orden/efecto) ya no actúa de inmediato: abre el confirm.
+  const openSoulkiller = useCallback(() => setSoulConfirmOpen(true), []);
+  const cancelSoulkiller = useCallback(() => setSoulConfirmOpen(false), []);
+  const confirmSoulkiller = useCallback(() => {
+    setSoulConfirmOpen(false);
+    setSoulkillerActive(true); // punto de no retorno: sólo F5 lo revierte
+  }, []);
 
   // Los "puentes al hardware" que el kernel invoca por ctx.fx.
   const hostFx = useMemo<HostEffects>(
@@ -258,7 +164,7 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       ping: () => setScopeOverride((o) => (o ? { ...o, ping: o.ping + 1 } : o)),
       setCrt: (on) => pressPower(on),
       reboot: () => triggerReboot(),
-      soulkiller: runSoulkiller,
+      soulkiller: openSoulkiller,
       openExternal: (url) => {
         try {
           window.open(url, "_blank", "noopener,noreferrer");
@@ -282,7 +188,7 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       },
       openEditor: (id) => setEditorId(id),
     }),
-    [pressPower, triggerReboot, runSoulkiller],
+    [pressPower, triggerReboot, openSoulkiller],
   );
 
   const os = useOsRuntime(hostFx);
@@ -292,7 +198,6 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       scopeOverride,
       powerCmd,
       bootReplay,
-      matrixActive,
       dispatch: (input, opts) => void os.dispatch(input, opts),
       viewIntent: os.viewIntent,
       consoleLines: os.consoleLines,
@@ -306,13 +211,14 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       tags: os.tags,
       rev: os.rev,
     }),
-    [scopeOverride, powerCmd, bootReplay, matrixActive, os],
+    [scopeOverride, powerCmd, bootReplay, os],
   );
 
   return (
     <ShellContext.Provider value={value}>
       {children}
-      <MatrixRain active={matrixActive} />
+      <SoulConfirm open={soulConfirmOpen} onConfirm={confirmSoulkiller} onCancel={cancelSoulkiller} />
+      {soulkillerActive && <SoulkillerDecay />}
       <MiniEditor id={editorId} read={os.readMarkdown} save={os.saveMarkdown} onClose={closeEditor} />
     </ShellContext.Provider>
   );
