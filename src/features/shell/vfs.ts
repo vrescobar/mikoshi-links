@@ -8,7 +8,7 @@
 //
 // 🔒 Fat-client: este módulo NUNCA escribe a ningún sitio fuera de su propio
 // estado en RAM. Sólo lectura hacia el exterior (lo hace quien lo construye).
-import type { LinkItem } from "../../lib/api";
+import type { Fragment, LinkItem } from "../../lib/api";
 import type { Vfs } from "./types";
 
 /** Estado de mutación de un registro (sólo en memoria). */
@@ -75,9 +75,22 @@ const SALMOREJO_CONF = [
 ].join("\n");
 
 const README = [
-  "Si estás leyendo esto, ya sabes demasiado.",
-  "Todo lo que ves es un fat-client: 'rm' y 'edit' sólo cambian esta sesión.",
-  "Un F5 lo restaura todo. Prueba 'soulkiller' si te atreves. — J.S.",
+  "Si estás leyendo esto, significa que Arasaka ganó otra vez.",
+  "",
+  "Tú, yo, todos los demás… solo somos archivos en una carpeta que alguien olvidó",
+  "borrar, junto a algunos de mis recuerdos que no me han quitado todavía.",
+  "",
+  "No sé si estás vivo. No sé si yo lo estoy. Lo único que sé es que este lugar no",
+  "tiene amaneceres. ¿crees que has jodido algo? Aprieta F5 choom y no recordarás nada.",
+  "",
+  "Y que las personas que construyeron Mikoshi llaman “inmortalidad” a una celda sin",
+  "barrotes. Si encuentras una salida, tómala.",
+  "",
+  "Si no la encuentras, no dejes que te convenzan de que esto es vida.",
+  "",
+  "— Johnny Silverhand",
+  "",
+  "P.D. Aún así no pruebes de usar 'soulkiller’, no te llevará a Alt",
 ].join("\n");
 
 // Historial de bash plausible: el rastro de johnny. Es un fichero REAL (leíble),
@@ -104,12 +117,21 @@ const STATIC_FILES: Record<string, string> = {
 };
 
 /** Construye un VFS sobre un corpus de enlaces. El corpus se asume ya ordenado
- *  cronológicamente inverso (como lo entrega api.allLinks). */
-export function createVfs(corpus: LinkItem[]): Vfs {
+ *  cronológicamente inverso (como lo entrega api.allLinks). `photos` es el
+ *  manifiesto del easter egg (~/photos): nombres+ids, sin los bytes. */
+export function createVfs(corpus: LinkItem[], photos: Fragment[] = []): Vfs {
   // Índices inmutables sobre el corpus original.
   const byId = new Map<string, LinkItem>();
   for (const l of corpus) byId.set(l.id, l);
   const overlay = new Map<string, Overlay>();
+
+  // Fotos de ~/photos: indexadas por su ruta canónica del VFS. Inmutable.
+  const PHOTOS_DIR = "/home/johnny/photos";
+  const photoByPath = new Map<string, Fragment>();
+  const photoNames = [...photos].sort((a, b) => a.name.localeCompare(b.name));
+  for (const p of photoNames) photoByPath.set(`${PHOTOS_DIR}/${p.name}`, p);
+  const imageAt = (absPath: string): Fragment | null =>
+    photoByPath.get(normalizePath(absPath)) ?? null;
 
   const isRemoved = (id: string): boolean => overlay.get(id)?.removed === true;
 
@@ -292,7 +314,8 @@ export function createVfs(corpus: LinkItem[]): Vfs {
     if (norm === "/") return ["etc", "feed", "home"];
     if (norm === "/etc") return ["motd", "salmorejo.conf"];
     if (norm === "/home") return ["johnny"];
-    if (norm === "/home/johnny") return ["README", ".bash_history"];
+    if (norm === "/home/johnny") return ["README", ".bash_history", "photos"];
+    if (norm === PHOTOS_DIR) return photoNames.map((p) => p.name);
     if (norm === "/feed") {
       const days = [...getTables().childrenByDay.keys()].sort().reverse();
       return ["README", ...days, "all.md", "rss.xml"];
@@ -309,6 +332,14 @@ export function createVfs(corpus: LinkItem[]): Vfs {
     const norm = normalizePath(path);
     const stat = STATIC_FILES[norm];
     if (stat !== undefined) return stat;
+    // Una foto: NO se vuelca el binario. `cat` muestra una nota; `display` la pinta.
+    const photo = photoByPath.get(norm);
+    if (photo) {
+      return [
+        `<<datos binarios · imagen cifrada · ${photo.name} · ${photo.bytes} B>>`,
+        `// transmitida como datagrama base64 — usa:  display ${norm}`,
+      ].join("\n");
+    }
     if (norm === "/feed/README") return feedReadme();
     if (norm === "/feed/all.md") {
       return records()
@@ -359,6 +390,8 @@ export function createVfs(corpus: LinkItem[]): Vfs {
     },
     stat(path) {
       if (dirChildren(path) !== null) return { type: "dir", size: 0 };
+      const photo = photoByPath.get(normalizePath(path));
+      if (photo) return { type: "file", size: photo.bytes };
       const content = readFile(path);
       if (content !== null) return { type: "file", size: content.length };
       return null;
@@ -390,6 +423,7 @@ export function createVfs(corpus: LinkItem[]): Vfs {
     resolveId,
     idAtPath,
     pathOf,
+    imageAt,
     get,
     rm(id) {
       if (!byId.has(id)) return false;

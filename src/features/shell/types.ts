@@ -20,7 +20,9 @@ export type Stream =
 export type ViewIntent =
   | { view: "index"; links: LinkItem[]; page: number; tag: string | null }
   | { view: "article"; link: LinkItem }
-  | { view: "text"; path: string; lines: string[] };
+  | { view: "text"; path: string; lines: string[] }
+  | { view: "image"; path: string; name: string; fragmentId: string }
+  | { view: "signal-lost"; path: string };
 
 /** Desafío de contraseña interactivo (`sudo`/`su`). En esta máquina NO hay
  *  contraseña válida: la consola enmascara la entrada y siempre acaba en fallo. */
@@ -123,6 +125,8 @@ export interface Vfs {
   idAtPath(absPath: string): string | null;
   /** Ruta canónica del VFS para un id: /feed/<día>/<slug>.md, o null. */
   pathOf(id: string): string | null;
+  /** Si la ruta es una foto de ~/photos, su descriptor {id,name,bytes}; si no, null. */
+  imageAt(absPath: string): { id: string; name: string; bytes: number } | null;
   /** Un registro por id (overlay aplicado), o null. */
   get(id: string): LinkItem | null;
   /** Marca un registro como borrado (en memoria). */

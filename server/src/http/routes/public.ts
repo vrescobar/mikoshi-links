@@ -18,6 +18,7 @@ import type { Db } from "../../../db";
 import { listDays, getFeed, listAllLinks, getLink, countStats } from "../../persistence/linksRepo";
 import { listTags } from "../../persistence/tagsRepo";
 import { buildRssXml, FEED_LIMIT } from "../feed";
+import { listPhotos, fragmentXml } from "../fragments";
 
 export function registerPublicRoutes(app: Hono, db: Db): void {
   app.get("/api/days", (c) => c.json({ days: listDays(db) }));
@@ -43,6 +44,16 @@ export function registerPublicRoutes(app: Hono, db: Db): void {
   app.get("/api/tags", (c) => c.json({ tags: listTags(db) }));
 
   app.get("/api/stats", (c) => c.json(countStats(db)));
+
+  // Easter egg: el manifiesto de "fragmentos" (las fotos de ~/photos). Sólo
+  // nombres+ids — los BYTES van por /api/fragments/:id como datagrama ofuscado,
+  // así inspeccionar la red no revela que son fotos. Ver server/src/http/fragments.ts.
+  app.get("/api/fragments", (c) => c.json({ items: listPhotos() }));
+  app.get("/api/fragments/:id", (c) => {
+    const xml = fragmentXml(c.req.param("id"));
+    if (!xml) return c.json({ error: "not_found" }, 404);
+    return c.body(xml, 200, { "content-type": "application/xml; charset=utf-8" });
+  });
 
   // Feed RSS 2.0 (los FEED_LIMIT enlaces más recientes). El origen público se
   // deduce de las cabeceras del proxy.

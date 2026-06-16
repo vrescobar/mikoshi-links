@@ -114,9 +114,19 @@ muerta) y **cada interacción es un comando**. Arquitectura, toda en
   `| display`, nunca doble); **`display` carga SIEMPRE algo en el CRT** según la
   ruta — directorio del feed (`/feed`, `/feed/<día>`) → índice; artículo → ficha;
   **cualquier otro fichero** (`/etc/motd`, `all.md`, `rss.xml`, un `.json`) →
-  `{view:"text"}`, un **visor de texto genérico** con «◂ ARCHIVO» siempre a mano.
-  `link <id>` **imprime** el permalink `?display=…` a stdout (NO copia) y la copia
-  real es `link <id> | xclip` (lo que despacha el botón "copiar permalink").
+  `{view:"text"}`, un **visor de texto genérico** con «◂ ARCHIVO» siempre a mano;
+  una **foto** de `~/photos` → `{view:"image"}`, un `GlitchImage` con glitch
+  aleatorio; y una **ruta errónea / no visualizable** → `{view:"signal-lost"}`
+  (el "404" del CRT, GlitchImage en modo roto). `link <id>` **imprime** el
+  permalink `?display=…` a stdout (NO copia) y la copia real es `link <id> | xclip`
+  (lo que despacha el botón "copiar permalink").
+  **Easter egg de fotos** (`~/photos`): los PNG viven en `server/assets/photos/`
+  (comprimidos <30 KB) y se transmiten **disfrazados** por `GET /api/fragments/:id`
+  como un "datagrama" XML con los bytes **XOR-ofuscados + base64** (`server/src/http/fragments.ts`),
+  para que inspeccionar la red en Chrome NO revele que son fotos (ni firma PNG, ni
+  preview, ni content-type de imagen). El cliente (`api.fragmentData`) revierte el
+  XOR y arma un `data:` URL en RAM. Es una ruta de **lectura** (no rompe el boundary;
+  cero escritura). Los originales sin comprimir van a `/assets/` (gitignored).
   Flavor cyberpunk fiel-al-shell: `uname` (kernel **Arasaka**, `-a` completo) y
   `sudo`/`su` que **piden contraseña pero NUNCA hay una válida** — vía
   `ctx.requestAuth(...)` la consola entra en modo password (entrada enmascarada) y

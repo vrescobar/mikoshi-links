@@ -384,7 +384,13 @@ export const COMMANDS: Command[] = [
             return;
           }
         }
-        // 2) ¿directorio? → el feed (índice). Un día concreto filtra ese día.
+        // 2) ¿una foto de ~/photos? → visor de imágenes con glitch aleatorio.
+        const img = ctx.vfs.imageAt(abs);
+        if (img) {
+          ctx.display({ view: "image", path: abs, name: img.name, fragmentId: img.id });
+          return;
+        }
+        // 3) ¿directorio? → el feed (índice). Un día concreto filtra ese día.
         const st = ctx.vfs.stat(abs);
         if (st?.type === "dir") {
           const day = abs.match(/^\/feed\/(\d{4}-\d{2}-\d{2})$/)?.[1];
@@ -393,10 +399,14 @@ export const COMMANDS: Command[] = [
           showIndex(ctx, links);
           return;
         }
-        // 3) cualquier otro fichero → visor de texto genérico DENTRO del CRT.
+        // 4) cualquier otro fichero legible → visor de texto genérico en el CRT.
         const content = ctx.vfs.read(abs);
-        if (content === null) throw new Error(`${arg}: No existe el fichero o el directorio`);
-        ctx.display({ view: "text", path: abs, lines: content });
+        if (content !== null) {
+          ctx.display({ view: "text", path: abs, lines: content });
+          return;
+        }
+        // 5) ruta errónea / nada que visualizar → SIGNAL LOST (el "404" del CRT).
+        ctx.display({ view: "signal-lost", path: arg });
         return;
       }
       if (stdin.kind === "record") {

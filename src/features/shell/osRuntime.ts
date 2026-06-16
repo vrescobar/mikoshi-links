@@ -6,7 +6,7 @@
 // consola inferior. Es la frontera entre el motor puro (kernel/commands/vfs) y
 // la UI. 🔒 Fat-client: sólo lee api.ts; nunca escribe a ningún sitio.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { api, type LinkItem, type Tag } from "../../lib/api";
+import { api, type Fragment, type LinkItem, type Tag } from "../../lib/api";
 import { readUrlState, writeUrlState, displayQuery } from "../../lib/urlState";
 import type { AuthChallenge, CmdCtx, ConsoleLine, HostEffects, Session, ViewIntent, Vfs } from "./types";
 import { COMMANDS } from "./commands";
@@ -97,8 +97,11 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
   // de historial (para que "atrás" del navegador vuelva al índice).
   const syncUrl = useCallback((intent: ViewIntent | null) => {
     if (typeof window === "undefined" || !intent) return;
-    if (intent.view === "article" || intent.view === "text") {
-      // La URL corresponde al fichero que `display` cargó en el CRT: ?display=<ruta>.
+    if (intent.view === "index") {
+      writeUrlState({ q: "", tag: intent.tag, page: intent.page });
+    } else {
+      // Toda vista de fichero (ficha, texto, imagen, signal-lost) refleja en la
+      // URL lo que `display` cargó en el CRT: ?display=<ruta>.
       const path =
         intent.view === "article"
           ? (vfsRef.current?.pathOf(intent.link.id) ?? intent.link.id)
@@ -107,8 +110,6 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
       if (window.location.search !== target) {
         window.history.pushState({ view: intent.view }, "", target);
       }
-    } else {
-      writeUrlState({ q: "", tag: intent.tag, page: intent.page });
     }
   }, []);
 
@@ -228,12 +229,17 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
     let alive = true;
     void (async () => {
       try {
-        const [feed, tagsRes] = await Promise.all([api.allLinks(), api.tags()]);
+        const [feed, tagsRes, frags] = await Promise.all([
+          api.allLinks(),
+          api.tags(),
+          // Manifiesto de fotos (easter egg). Si el endpoint no existe, vacío.
+          api.fragments().catch((): { items: Fragment[] } => ({ items: [] })),
+        ]);
         if (!alive) return;
         const links = feed.links ?? [];
         setCorpus(links);
         setTags(tagsRes.tags ?? []);
-        vfsRef.current = createVfs(links);
+        vfsRef.current = createVfs(links, frags.items ?? []);
         setReady(true);
         // Vista inicial respetando el deep-link de la URL.
         const url = readUrlState();

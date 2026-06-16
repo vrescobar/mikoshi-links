@@ -32,3 +32,6 @@ playwright-report/
 
 # Build info de TypeScript
 *.tsbuildinfo
+
+# fotos originales sin comprimir (las servidas y comprimidas viven en server/assets/photos)
+/assets/

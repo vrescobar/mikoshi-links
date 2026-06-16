@@ -802,6 +802,23 @@
   overflow-wrap: anywhere;
 }
 
+/* visor de imágenes (easter egg ~/photos) y signal-lost: panel centrado y acotado */
+.imageWrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.decoding {
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  color: var(--mks-text-muted);
+  padding: var(--mks-space-5);
+}
+
 /* la tarjeta del dossier: misma chapa neón que la tabla del feed */
 .dossier {
   position: relative;

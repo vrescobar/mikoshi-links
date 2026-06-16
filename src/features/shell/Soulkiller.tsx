@@ -12,7 +12,7 @@
 //     revierte hasta que el usuario refresca (F5). Cero persistencia, claro.
 //
 // 🔒 Fat-client: todo es estado React en RAM; un F5 lo borra. No toca backend.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { play } from "../../lib/bleep";
 import styles from "./Soulkiller.module.css";
@@ -210,9 +210,6 @@ function CyanMatrix() {
  *  hasta que el usuario refresca (no se desmonta por su cuenta). */
 export function SoulkillerDecay() {
   const reduced = useReducedMotion();
-  // A los 10s emerge la calavera roja sobre la lluvia: sin texto, sin caja, sin
-  // explicación. Sólo el icono.
-  const [showSkull, setShowSkull] = useState(false);
 
   // Mientras dure, congela el scroll del documento (la web ya no se opera).
   useEffect(() => {
@@ -221,11 +218,6 @@ export function SoulkillerDecay() {
     return () => {
       document.body.style.overflow = prev;
     };
-  }, []);
-
-  useEffect(() => {
-    const t = window.setTimeout(() => setShowSkull(true), 10000);
-    return () => window.clearTimeout(t);
   }, []);
 
   return (
@@ -237,12 +229,6 @@ export function SoulkillerDecay() {
       <div class={reduced ? styles.veilReduced : styles.veil} aria-hidden="true" />
       {/* La lluvia cyan, encima de todo (sólo letras, fondo transparente). */}
       {!reduced && <CyanMatrix />}
-      {/* A los 10s: la calavera roja, sola, sobre la lluvia. */}
-      {showSkull && (
-        <div class={styles.skull} aria-hidden="true">
-          <SkullIcon size={320} class={styles.skullSvg} />
-        </div>
-      )}
     </div>
   );
 }

@@ -511,11 +511,76 @@ describe("display carga SIEMPRE algo en el CRT", () => {
     }
   });
 
-  test("display <ruta inexistente> → error unix, sin pintar", async () => {
+  test("display <ruta inexistente> → SIGNAL LOST en el CRT (no error de consola)", async () => {
     const h = harness();
     await run(h, "display /no/existe.txt");
-    expect(h.prints.join("\n")).toContain("No existe");
-    expect(h.displays).toHaveLength(0);
+    expect(h.displays.at(-1)?.view).toBe("signal-lost");
+    expect(h.prints.join("\n")).not.toContain("No existe");
+  });
+});
+
+describe("fotos (~/photos) — easter egg cifrado", () => {
+  const PHOTOS = [
+    { id: "deadbeefcafe0001", name: "img01.png", bytes: 26182 },
+    { id: "deadbeefcafe0002", name: "img07.png", bytes: 29995 },
+  ];
+  const withPhotos = () => {
+    const displays: ViewIntent[] = [];
+    const prints: string[] = [];
+    const effects: string[] = [];
+    const vfs = createVfs(CORPUS, PHOTOS);
+    const session: Session = {
+      cwd: "/home/johnny", pageSize: 2, tag: null, page: 0, lastIndexRecords: [], history: [],
+    };
+    const fx: HostEffects = {
+      setWave: () => {}, ping: () => {}, setCrt: () => {}, reboot: () => {}, soulkiller: () => {},
+      openExternal: () => {}, copyToClipboard: () => true, openEditor: () => {},
+    };
+    const ctx: CmdCtx = {
+      vfs, fx, session,
+      display: (i) => displays.push(i),
+      print: (l) => prints.push(...l),
+      clearScreen: () => {},
+      requestAuth: () => {},
+    };
+    return { ctx, displays, prints, effects };
+  };
+
+  test("ls ~/photos lista las fotos; ~ incluye 'photos'", async () => {
+    const h = withPhotos();
+    await runPipeline("ls /home/johnny", h.ctx, COMMANDS);
+    expect(h.prints.join("\n")).toContain("photos");
+    h.prints.length = 0;
+    await runPipeline("ls /home/johnny/photos", h.ctx, COMMANDS);
+    expect(h.prints.join("\n")).toContain("img01.png");
+    expect(h.prints.join("\n")).toContain("img07.png");
+  });
+
+  test("cat de una foto NO vuelca binario (nota + bytes); stat da los bytes reales", async () => {
+    const h = withPhotos();
+    await runPipeline("cat /home/johnny/photos/img01.png", h.ctx, COMMANDS);
+    const out = h.prints.join("\n");
+    expect(out).toContain("imagen cifrada");
+    expect(out).toContain("26182");
+    expect(h.ctx.vfs.stat("/home/johnny/photos/img01.png")).toEqual({ type: "file", size: 26182 });
+  });
+
+  test("display de una foto → view:image con su fragmentId", async () => {
+    const h = withPhotos();
+    await runPipeline("display /home/johnny/photos/img07.png", h.ctx, COMMANDS);
+    const last = h.displays.at(-1);
+    expect(last?.view).toBe("image");
+    if (last?.view === "image") {
+      expect(last.name).toBe("img07.png");
+      expect(last.fragmentId).toBe("deadbeefcafe0002");
+    }
+  });
+
+  test("imageAt resuelve sólo rutas de foto exactas", () => {
+    const vfs = createVfs(CORPUS, PHOTOS);
+    expect(vfs.imageAt("/home/johnny/photos/img01.png")?.id).toBe("deadbeefcafe0001");
+    expect(vfs.imageAt("/home/johnny/photos/nope.png")).toBeNull();
+    expect(vfs.imageAt("/etc/motd")).toBeNull();
   });
 });
 

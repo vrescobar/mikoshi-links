@@ -45,6 +45,32 @@ export interface Stats {
   days: number;
 }
 
+/** Una "foto" del easter egg de ~/photos (espejo de server fragments.ts). */
+export interface Fragment {
+  id: string;
+  name: string;
+  bytes: number;
+}
+
+// Clave de des-ofuscación XOR — DEBE coincidir con server/src/http/fragments.ts.
+const XOR_KEY = "netfeed::silverhand::soulkiller";
+
+/** Revierte el XOR de un base64 ofuscado y devuelve base64 limpio (el PNG real).
+ *  Se rehace en trozos para no reventar la pila con String.fromCharCode. */
+function deobfuscate(b64: string): string {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    bytes[i] = bin.charCodeAt(i) ^ XOR_KEY.charCodeAt(i % XOR_KEY.length);
+  }
+  let out = "";
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    out += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(out);
+}
+
 export const api = {
   days: () => getJson<{ days: string[] }>("/api/days"),
   links: (day?: string) =>
@@ -55,4 +81,20 @@ export const api = {
   link: (id: string) => getJson<{ link: LinkItem }>(`/api/links/${encodeURIComponent(id)}`),
   tags: () => getJson<{ tags: Tag[] }>("/api/tags"),
   stats: () => getJson<Stats>("/api/stats"),
+  /** Manifiesto de fragmentos (fotos de ~/photos): sólo nombres+ids. */
+  fragments: () => getJson<{ items: Fragment[] }>("/api/fragments"),
+  /** Descarga un fragmento (datagrama XML ofuscado) y lo revierte a un data: URL
+   *  de imagen PNG en memoria. Lanza si el id no existe o el datagrama es ilegible. */
+  fragmentData: async (id: string): Promise<string> => {
+    const res = await fetch(`/api/fragments/${encodeURIComponent(id)}`, {
+      headers: { accept: "application/xml" },
+    });
+    if (!res.ok) throw new Error(`/api/fragments/${id} → HTTP ${res.status}`);
+    const xml = await res.text();
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    if (doc.querySelector("parsererror")) throw new Error("fragmento ilegible");
+    const shard = doc.querySelector("shard")?.textContent?.trim();
+    if (!shard) throw new Error("fragmento vacío");
+    return `data:image/png;base64,${deobfuscate(shard)}`;
+  },
 };

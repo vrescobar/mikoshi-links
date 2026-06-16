@@ -6,7 +6,8 @@
 // del OS y se sincroniza con la URL allí (deep-linking). Navegación por teclado:
 // ◂▸ h/l páginas, j/k cursor, ⏎ abre el original, i ficha, //⌘K busca, ` consola.
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { LinkItem } from "../../lib/api";
+import { api, type LinkItem } from "../../lib/api";
+import { GlitchImage } from "../../components/fx/GlitchImage";
 import { relTime } from "../../lib/relTime";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { useKeyboardShortcut } from "../../lib/useKeyboardShortcut";
@@ -90,6 +91,49 @@ function fmtTs(iso: string): string {
   return `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
+/** Carga un fragmento (foto cifrada) y lo pinta en un GlitchImage. Mientras
+ *  descifra muestra un marco "descifrando"; si falla, SIGNAL LOST. El `key` del
+ *  padre re-monta esto por foto → el glitch="random" se re-tira en cada display. */
+function ImageStage({ fragmentId, name }: { fragmentId: string; name: string }) {
+  const [state, setState] = useState<{ src?: string; error?: boolean }>({});
+  useEffect(() => {
+    let alive = true;
+    setState({});
+    api
+      .fragmentData(fragmentId)
+      .then((src) => {
+        if (alive) setState({ src });
+      })
+      .catch(() => {
+        if (alive) setState({ error: true });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [fragmentId]);
+
+  if (state.error) {
+    return <GlitchImage broken aspectRatio="3 / 4" caption={`// ${name} · SIN PORTADORA`} />;
+  }
+  if (!state.src) {
+    return (
+      <GlitchImage glitch="interval" intensity="low" aspectRatio="3 / 4" caption={`// ${name} · DESCIFRANDO DATAGRAMA…`}>
+        <span class={styles.decoding}>DESCIFRANDO…</span>
+      </GlitchImage>
+    );
+  }
+  return (
+    <GlitchImage
+      src={state.src}
+      alt={name}
+      glitch="random"
+      fit="contain"
+      aspectRatio="3 / 4"
+      caption={`// ${name}`}
+    />
+  );
+}
+
 export function NetFeed() {
   const reduced = useReducedMotion();
   // El OS es la fuente de verdad: la vista, la consola y el corpus salen de aquí.
@@ -140,6 +184,12 @@ export function NetFeed() {
   // no es ni feed ni ficha (p. ej. /etc/motd, all.md, un .json). Siempre con vuelta.
   const textView = viewIntent?.view === "text" ? viewIntent : null;
   const viewingText = viewIntent?.view === "text";
+  // Visor de imágenes (easter egg ~/photos) y su "404" (signal-lost). Ambos son
+  // modales con vuelta al archivo, igual que la ficha.
+  const imageView = viewIntent?.view === "image" ? viewIntent : null;
+  const viewingImage = viewIntent?.view === "image";
+  const signalView = viewIntent?.view === "signal-lost" ? viewIntent : null;
+  const viewingSignalLost = viewIntent?.view === "signal-lost";
   const indexLinks = viewIntent?.view === "index" ? viewIntent.links : [];
   const activeTag = viewIntent?.view === "index" ? viewIntent.tag : null;
   const page = viewIntent?.view === "index" ? viewIntent.page : 0;
@@ -216,8 +266,9 @@ export function NetFeed() {
   }, [highlightId, safePage, reduced]);
 
   // Atajos globales (ignorados al escribir). En la ficha sólo Esc (volver).
-  const live = useRef({ canPrev, canNext, visible, cursor: safeCursor, viewingDetail, viewingText, closeDetail, dispatch });
-  live.current = { canPrev, canNext, visible, cursor: safeCursor, viewingDetail, viewingText, closeDetail, dispatch };
+  const inModalView = viewingDetail || viewingText || viewingImage || viewingSignalLost;
+  const live = useRef({ canPrev, canNext, visible, cursor: safeCursor, inModalView, closeDetail, dispatch });
+  live.current = { canPrev, canNext, visible, cursor: safeCursor, inModalView, closeDetail, dispatch };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
@@ -226,8 +277,8 @@ export function NetFeed() {
         return;
       }
       const s = live.current;
-      // Ficha y visor de texto son modales: sólo Esc (vuelve al archivo).
-      if (s.viewingDetail || s.viewingText) {
+      // Ficha, texto, imagen y signal-lost son modales: sólo Esc (vuelve al archivo).
+      if (s.inModalView) {
         if (e.key === "Escape") {
           e.preventDefault();
           s.closeDetail();
@@ -295,13 +346,18 @@ export function NetFeed() {
 
   const scopePing = rev + (scopeOverride?.ping ?? 0);
   const scopeWave = scopeOverride?.wave ?? FEED_WAVES[safePage % FEED_WAVES.length] ?? "pulse";
-  const textName = textView ? (textView.path.split("/").filter(Boolean).pop() ?? textView.path) : "";
-  const pillText = viewingText
-    ? `VISOR · ${textName}`
-    : viewingDetail
-      ? `FICHA${detail ? ` · ${detail.domain}` : ""}`
-      : `NETFEED · ${safePage + 1}/${pageCount}`;
-  const hints = viewingDetail || viewingText
+  const basename = (p: string) => p.split("/").filter(Boolean).pop() ?? p;
+  const textName = textView ? basename(textView.path) : "";
+  const pillText = viewingImage
+    ? `IMG · ${imageView?.name ?? ""}`
+    : viewingSignalLost
+      ? `SIGNAL LOST · ${signalView ? basename(signalView.path) : ""}`
+      : viewingText
+        ? `VISOR · ${textName}`
+        : viewingDetail
+          ? `FICHA${detail ? ` · ${detail.domain}` : ""}`
+          : `NETFEED · ${safePage + 1}/${pageCount}`;
+  const hints = inModalView
     ? "esc vuelve · `back`"
     : "/ busca · j/k ⏎ · i ficha · ◂ ▸ · ` consola";
 
@@ -381,27 +437,35 @@ export function NetFeed() {
           />
         }
         brandSub={
-          viewingText
-            ? `VISOR · ${textName}`
-            : viewingDetail
-              ? `FICHA${detail ? ` · ${detail.domain}` : ""}`
-              : `ARCHIVO · ${corpus.length} ENLACES`
+          viewingImage
+            ? `IMG · ${imageView?.name ?? ""}`
+            : viewingSignalLost
+              ? "SIN PORTADORA"
+              : viewingText
+                ? `VISOR · ${textName}`
+                : viewingDetail
+                  ? `FICHA${detail ? ` · ${detail.domain}` : ""}`
+                  : `ARCHIVO · ${corpus.length} ENLACES`
         }
         meta={
-          viewingText
-            ? [
-                { key: "fichero", value: textName },
-                { key: "líneas", value: textView?.lines.length ?? 0, optional: true },
-              ]
-            : viewingDetail
-              ? [
-                  { key: "reg", value: selectedIndex >= 0 ? `#${selectedIndex + 1}` : "—" },
-                  { key: "de", value: corpus.length, optional: true },
-                ]
-              : [
-                  { key: "pág", value: `${safePage + 1}/${pageCount}` },
-                  { key: "señales", value: indexLinks.length, optional: true },
-                ]
+          viewingImage
+            ? [{ key: "img", value: imageView?.name ?? "" }]
+            : viewingSignalLost
+              ? [{ key: "feed", value: "—" }]
+              : viewingText
+                ? [
+                    { key: "fichero", value: textName },
+                    { key: "líneas", value: textView?.lines.length ?? 0, optional: true },
+                  ]
+                : viewingDetail
+                  ? [
+                      { key: "reg", value: selectedIndex >= 0 ? `#${selectedIndex + 1}` : "—" },
+                      { key: "de", value: corpus.length, optional: true },
+                    ]
+                  : [
+                      { key: "pág", value: `${safePage + 1}/${pageCount}` },
+                      { key: "señales", value: indexLinks.length, optional: true },
+                    ]
         }
         command={{
           label: "⌘K BUSCAR",
@@ -411,7 +475,11 @@ export function NetFeed() {
         footer={consoleFooter}
         overlay={booting ? <BootScreen extraLines={extraLines} onDone={onBootDone} /> : null}
       >
-        {viewingText ? (
+        {viewingImage ? (
+          renderImageViewer()
+        ) : viewingSignalLost ? (
+          renderSignalLost()
+        ) : viewingText ? (
           renderTextViewer()
         ) : viewingDetail ? (
           renderDetail()
@@ -659,6 +727,52 @@ export function NetFeed() {
           <span class={styles.bracketTL} aria-hidden="true" />
           <span class={styles.bracketBR} aria-hidden="true" />
           <pre class={styles.textPre}>{textView ? textView.lines.join("\n") : ""}</pre>
+        </div>
+      </div>
+    );
+  }
+
+  // ───────── visor de imágenes (easter egg ~/photos) ─────────
+  // Panel tipo ficha: barra de vuelta + la foto en un GlitchImage con glitch
+  // aleatorio cada vez. Los bytes llegan ofuscados (datagrama XML) y se decodifican
+  // en memoria; si falla la descarga/decodificación → SIGNAL LOST.
+  function renderImageViewer() {
+    if (!imageView) return null;
+    return (
+      <div class={styles.detail}>
+        {!reduced && <div key={`i-${imageView.path}`} class={styles.reloadFlash} aria-hidden="true" />}
+        <div class={styles.detailBar}>
+          <button type="button" class={styles.backBtn} onClick={closeDetail}>
+            ◂ ARCHIVO
+          </button>
+          <span class={styles.textPath} title={imageView.path}>
+            {imageView.path}
+          </span>
+          <span class={styles.detailKbd} aria-hidden="true">esc</span>
+        </div>
+        <div class={styles.imageWrap}>
+          <ImageStage fragmentId={imageView.fragmentId} name={imageView.name} />
+        </div>
+      </div>
+    );
+  }
+
+  // ───────── SIGNAL LOST — el "404" del visor del CRT ─────────
+  function renderSignalLost() {
+    return (
+      <div class={styles.detail}>
+        {!reduced && <div key={`s-${signalView?.path ?? ""}`} class={styles.reloadFlash} aria-hidden="true" />}
+        <div class={styles.detailBar}>
+          <button type="button" class={styles.backBtn} onClick={closeDetail}>
+            ◂ ARCHIVO
+          </button>
+          <span class={styles.textPath} title={signalView?.path}>
+            {signalView?.path}
+          </span>
+          <span class={styles.detailKbd} aria-hidden="true">esc</span>
+        </div>
+        <div class={styles.imageWrap}>
+          <GlitchImage broken aspectRatio="4 / 3" caption={`// ${signalView ? basename(signalView.path) : "SEÑAL"} · SIN PORTADORA`} />
         </div>
       </div>
     );
