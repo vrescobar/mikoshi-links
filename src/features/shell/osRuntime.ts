@@ -47,10 +47,10 @@ const INTRO: ConsoleLine[] = [];
 
 const HOME = "/home/johnny";
 
-/** Construye el prompt: johnny@mikoshi:<cwd>$ con ~ para el home. */
+/** Construye el prompt: `:<cwd>$` con ~ para el home (sin user@host). */
 export function promptLabel(cwd: string): string {
   const path = cwd === HOME ? "~" : cwd.startsWith(`${HOME}/`) ? `~${cwd.slice(HOME.length)}` : cwd;
-  return `johnny@mikoshi:${path}$`;
+  return `:${path}$`;
 }
 
 export function useOsRuntime(fx: HostEffects): OsRuntime {

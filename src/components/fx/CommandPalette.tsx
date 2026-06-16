@@ -1,8 +1,9 @@
 // CommandPalette — el buscador FUZZY como comando de la shell (overlay, Ctrl/Cmd+K
-// o `/`). La piel es una línea de shell: `<prompt> search <query>`. Teclea para
-// previsualizar resultados (Fuse.js sobre TODO el corpus); INTRO ejecuta
-// `search "<query>" | display` (los resultados aterrizan en el feed); hacer click
-// en un resultado ejecuta `open <id>` (su ficha). ESC aborta.
+// o `/`). La piel es una línea de shell: `:~$ search <query>`. Teclea para
+// previsualizar resultados (Fuse.js sobre TODO el corpus); ↑/↓ mueve la selección
+// e INTRO abre el resultado resaltado — `open <id>`, su ficha (igual que un click).
+// ⇧/Ctrl/Cmd+INTRO (o INTRO sin resultados) vuelca la búsqueda al feed
+// (`search "<query>" | display`). ESC aborta.
 //
 // Adaptado de ~/projects/mikoshi-design/src/components/feedback/CommandPalette.tsx
 // (React → Preact): entradas = enlaces, ranking = Fuse.js (mismo motor del filtro).
@@ -62,7 +63,12 @@ export function CommandPalette({ open, onClose, links, cwd, onSelect, onSearch }
       setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      runSearch();
+      // INTRO abre el resultado resaltado (igual que un click). Sólo si NO hay
+      // resultados cae a ejecutar la búsqueda cruda. Con modificador (shift/ctrl/
+      // cmd) se fuerza «volcar la búsqueda al feed» (search …|display).
+      const sel = results[active];
+      if ((e.shiftKey || e.ctrlKey || e.metaKey) || !sel) runSearch();
+      else go(sel);
     }
   }
 
@@ -113,7 +119,7 @@ export function CommandPalette({ open, onClose, links, cwd, onSelect, onSearch }
         ))}
       </ul>
       <p class={styles.shellHint} aria-hidden="true">
-        {"# INTRO → search …|display · click → open <id> · ESC aborta"}
+        {"# ↑↓ mueve · INTRO → abre · ⇧INTRO → al feed · ESC aborta"}
       </p>
     </Overlay>
   );
