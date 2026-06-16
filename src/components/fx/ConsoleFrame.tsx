@@ -13,6 +13,7 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useReducedMotion } from "../../lib/useReducedMotion";
+import { useFxEnabled, setFxEnabled } from "../../lib/fxPrefs";
 import { useShell } from "../../features/shell/MikoshiShell";
 import { NeonSign } from "./NeonSign";
 import styles from "./ConsoleFrame.module.css";
@@ -77,6 +78,7 @@ export function ConsoleFrame({
   class: className,
 }: ConsoleFrameProps) {
   const reduced = useReducedMotion();
+  const fxOn = useFxEnabled();
   const hasHeader = brand != null || brandSub != null || !!meta?.length || !!command;
 
   // Easter egg: la micro-shell puede "pulsar" el botón de encendido (crt on/off,
@@ -143,6 +145,19 @@ export function ConsoleFrame({
 
   return (
     <div class={[styles.shell, fullscreen ? styles.fullscreen : "", className].filter(Boolean).join(" ")}>
+      {/* Toggle de efectos visuales: modo plano y legible (apaga glitch/glow/
+          animaciones). Comparte estado con la orden `fx on|off`. */}
+      <button
+        type="button"
+        class={[styles.fx, fxOn ? "" : styles.fxOff].filter(Boolean).join(" ")}
+        onClick={() => setFxEnabled(!fxOn)}
+        aria-pressed={fxOn}
+        aria-label={fxOn ? "Desactivar efectos visuales" : "Activar efectos visuales"}
+        title={fxOn ? "Desactivar efectos visuales" : "Activar efectos visuales"}
+      >
+        ✦
+      </button>
+
       {powerToggle && (
         <button
           type="button"

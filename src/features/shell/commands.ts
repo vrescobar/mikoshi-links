@@ -714,6 +714,30 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    name: "fx",
+    aliases: ["effects", "efectos"],
+    summary: "activa / desactiva los efectos visuales (fx on|off)",
+    help: [
+      "uso: fx <on|off>",
+      "  off: modo plano y legible — apaga glitch, scanlines en movimiento, el",
+      "       glow neón del acento y las animaciones (boot, Matrix, flicker).",
+      "  on:  restaura el show completo.",
+      "  es una preferencia de comodidad: PERSISTE entre recargas (no es dato",
+      "  del feed). El mismo toggle vive en el botón ✦ de la barra superior.",
+    ],
+    run: (args, _stdin, ctx) => {
+      const sub = (args[0] ?? "").toLowerCase();
+      if (sub === "on" || sub === "off") {
+        ctx.fx.setFx(sub === "on");
+        return {
+          kind: "text",
+          lines: [`fx: efectos ${sub === "on" ? "activados" : "desactivados"}`],
+        };
+      }
+      return { kind: "text", lines: ["uso: fx <on|off>"] };
+    },
+  },
+  {
     name: "reboot",
     aliases: ["reset-machine"],
     summary: "reinicia la máquina (vuelve a ~, limpia todo y re-arranca el boot)",

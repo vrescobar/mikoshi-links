@@ -12,10 +12,39 @@
   box-sizing: border-box;
 }
 
+/* Override LOCAL del type scale (la cabecera de theme.tokens.css lo permite):
+ * +1px en cada paso para que la web sea algo más legible sin romper la jerarquía
+ * ni el aire HUD. Como los componentes referencian estos tokens, cascada sola. */
+:root {
+  --mks-text-2xs: 10px;
+  --mks-text-xs: 11px;
+  --mks-text-sm: 12px;
+  --mks-text-md: 13px;
+  --mks-text-lg: 14px;
+  --mks-text-base: 15px;
+  --mks-text-xl: 17px;
+  --mks-text-2xl: 19px;
+  --mks-text-display-sm: 21px;
+  --mks-text-display-md: 25px;
+  --mks-text-display-lg: 29px;
+}
+
 html,
 body,
 #root {
   height: 100%;
+}
+
+/* Efectos visuales APAGADOS (`fx off` / botón superior): modo plano y legible.
+ * `useReducedMotion` ya devuelve true (mata Matrix/glitch/flicker en JS); aquí
+ * rematamos lo puramente CSS: cero animaciones decorativas y cero glow neón
+ * (el acento deja de "robar protagonismo"). Los bordes/marcos (box-shadow) se
+ * conservan para no descolocar el layout. */
+html[data-fx="off"] *,
+html[data-fx="off"] *::before,
+html[data-fx="off"] *::after {
+  animation: none !important;
+  text-shadow: none !important;
 }
 
 /* Móvil: nada de zoom/resize del usuario. El meta viewport lo declara, y aquí

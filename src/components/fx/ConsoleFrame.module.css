@@ -85,6 +85,40 @@
   box-shadow: none;
 }
 
+/* Toggle de efectos visuales (✦): mismo botón circular que ⏻, a su izquierda. */
+.fx {
+  position: absolute;
+  top: var(--mks-space-2);
+  right: calc(var(--mks-space-2) + 34px);
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: var(--mks-text-md);
+  line-height: 1;
+  color: var(--mks-accent);
+  background: var(--mks-frame-bg-chip-idle);
+  border: 1px solid var(--mks-accent-line);
+  border-radius: 50%;
+  cursor: pointer;
+  text-shadow: 0 0 6px var(--mks-accent-glow);
+  box-shadow: 0 0 8px -2px var(--mks-accent-glow);
+  transition: box-shadow var(--mks-dur-fast) var(--mks-ease),
+    color var(--mks-dur-fast) var(--mks-ease),
+    border-color var(--mks-dur-fast) var(--mks-ease);
+}
+.fx:hover {
+  box-shadow: 0 0 12px var(--mks-accent-glow), inset 0 0 8px var(--mks-accent-tint-2);
+}
+/* Efectos apagados: el botón queda tenue (igual que el power off). */
+.fxOff {
+  color: var(--mks-text-muted);
+  border-color: var(--mks-border-strong);
+  text-shadow: none;
+  box-shadow: none;
+}
+
 /* On: una línea brillante se expande desde el centro, sobre-brilla, asienta.
    Off: la imagen se aplasta a una línea, la línea encoge a un punto y muere. */
 .poweringOn {

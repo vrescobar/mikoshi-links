@@ -22,6 +22,7 @@ import type { BootLine } from "../../components/fx/BootSequence";
 import type { ConsoleLine, EditTarget, HostEffects, ViewIntent } from "./types";
 import type { LinkItem, Tag } from "../../lib/api";
 import { useOsRuntime } from "./osRuntime";
+import { setFxEnabled } from "../../lib/fxPrefs";
 import { THEME_PALETTE } from "./commands";
 import { MiniEditor } from "./MiniEditor";
 import { SoulConfirm, SoulkillerDecay } from "./Soulkiller";
@@ -226,6 +227,7 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       },
       openEditor: (target) => setEditorTarget(target),
       setAccent: (hex) => applyAccent(hex),
+      setFx: (on) => setFxEnabled(on),
     }),
     [pressPower, triggerReboot, openSoulkiller],
   );

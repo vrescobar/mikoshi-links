@@ -67,6 +67,7 @@ function harness(corpus: LinkItem[] = CORPUS): TestHarness {
     },
     openEditor: (t) => effects.push(`openEditor:${t.kind === "article" ? t.id : t.path}`),
     setAccent: (hex) => effects.push(`setAccent:${hex ?? "reset"}`),
+    setFx: (on) => effects.push(`setFx:${on}`),
   };
   const ctx: CmdCtx = {
     vfs,
@@ -537,6 +538,7 @@ describe("fotos (~/photos) — easter egg cifrado", () => {
     const fx: HostEffects = {
       setWave: () => {}, ping: () => {}, setCrt: () => {}, reboot: () => {}, soulkiller: () => {},
       openExternal: () => {}, copyToClipboard: () => true, openEditor: () => {}, setAccent: () => {},
+      setFx: () => {},
     };
     const ctx: CmdCtx = {
       vfs, fx, session,
@@ -746,6 +748,15 @@ describe("acciones de efectos", () => {
     expect(h.effects).toContain("setAccent:reset");
     await run(h, "theme morado");
     expect(h.prints.join("\n")).toContain("color desconocido");
+  });
+  test("fx on|off conmuta los efectos; sin arg muestra el uso", async () => {
+    const h = harness();
+    await run(h, "fx off");
+    expect(h.effects).toContain("setFx:false");
+    await run(h, "fx on");
+    expect(h.effects).toContain("setFx:true");
+    await run(h, "fx");
+    expect(h.prints.join("\n")).toContain("uso: fx");
   });
   test("reboot y soulkiller disparan sus efectos", async () => {
     const h = harness();

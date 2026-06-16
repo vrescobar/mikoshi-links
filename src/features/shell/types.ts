@@ -68,6 +68,9 @@ export interface HostEffects {
   /** Cambia el color de acento del CRT en vivo (`theme`). null = restaura el de
    *  fábrica. Toca sólo CSS vars en RAM; F5 lo restaura. */
   setAccent(hex: string | null): void;
+  /** Enciende/apaga los efectos visuales (`fx on|off` / botón superior). Es una
+   *  preferencia de comodidad que persiste en localStorage (no dato del feed). */
+  setFx(on: boolean): void;
 }
 
 /** Estado de sesión mutable que las órdenes leen/escriben (cwd, paginación, la
