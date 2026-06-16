@@ -31,6 +31,37 @@ import styles from "./MikoshiShell.module.css";
  *   Mismo patrón que Oscilloscope: rAF + DPR + color leído del tema.
  * ════════════════════════════════════════════════════════════════════════ */
 
+/** Copia de respaldo para contextos NO seguros (http en una IP de LAN, p. ej.
+ *  http://192.168.x.x:5173): ahí `navigator.clipboard` es undefined, así que se
+ *  usa un <textarea> efímero + execCommand('copy'). Debe correr dentro del gesto
+ *  de usuario (el click que despacha `link … | xclip`), por eso es síncrono. */
+function legacyCopy(text: string): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    const sel = document.getSelection();
+    const prevRange = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    // Restaura la selección que tuviera el usuario.
+    if (prevRange && sel) {
+      sel.removeAllRanges();
+      sel.addRange(prevRange);
+    }
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 function MatrixRain({ active }: { active: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -236,12 +267,18 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
         }
       },
       copyToClipboard: (text) => {
-        try {
-          void navigator.clipboard?.writeText(text);
-          return true;
-        } catch {
-          return false;
+        // La API moderna SÓLO existe en contexto seguro (https o localhost). En
+        // http sobre una IP de LAN `navigator.clipboard` es undefined: ahí cae al
+        // respaldo execCommand. Si la API moderna falla async, también reintenta.
+        if (typeof navigator !== "undefined" && navigator.clipboard && window.isSecureContext) {
+          try {
+            void navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
+            return true;
+          } catch {
+            return legacyCopy(text);
+          }
         }
+        return legacyCopy(text);
       },
       openEditor: (id) => setEditorId(id),
     }),
