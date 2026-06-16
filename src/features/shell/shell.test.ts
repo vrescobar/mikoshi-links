@@ -603,6 +603,22 @@ describe("acciones de efectos", () => {
     expect(h.effects).toContain("reboot");
     expect(h.effects).toContain("soulkiller");
   });
+  test("reboot vuelve a ~, limpia consola, sin tag/página y deja el índice", async () => {
+    const h = harness();
+    // ensucia el estado: otro cwd, un tag, una página, salida en consola.
+    h.ctx.session.cwd = "/feed/2026-06-10";
+    h.ctx.session.tag = "tool";
+    h.ctx.session.page = 1;
+    await run(h, "uname"); // deja una línea en consola
+    expect(h.prints.length).toBeGreaterThan(0);
+    await run(h, "reboot");
+    expect(h.ctx.session.cwd).toBe("/home/johnny");
+    expect(h.ctx.session.tag).toBeNull();
+    expect(h.ctx.session.page).toBe(0);
+    expect(h.prints).toContain("<<clear>>"); // limpió la consola
+    expect(h.displays.at(-1)?.view).toBe("index"); // índice cargado (URL → raíz)
+    expect(h.effects).toContain("reboot");
+  });
 });
 
 describe("edición en memoria (vi/nano/edit)", () => {

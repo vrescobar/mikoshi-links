@@ -569,8 +569,20 @@ export const COMMANDS: Command[] = [
   {
     name: "reboot",
     aliases: ["reset-machine"],
-    summary: "reinicia la máquina (re-arranca el boot)",
+    summary: "reinicia la máquina (vuelve a ~, limpia todo y re-arranca el boot)",
+    help: [
+      "uso: reboot",
+      "  como un reinicio de verdad: vuelve a ~, limpia la consola, deja el feed",
+      "  en la raíz de la web (URL limpia) y reproduce la secuencia de arranque.",
+    ],
     run: (_args, _stdin, ctx) => {
+      // Reinicio limpio: cwd → ~, consola en blanco, sin tag/página, índice en la
+      // raíz (showIndex → syncUrl limpia la URL a "/") y la secuencia de boot.
+      ctx.session.cwd = "/home/johnny";
+      ctx.session.tag = null;
+      ctx.session.page = 0;
+      ctx.clearScreen();
+      showIndex(ctx, ctx.vfs.records());
       ctx.fx.reboot();
     },
   },
