@@ -17,6 +17,7 @@
   color: var(--mks-accent);
   text-shadow: 0 0 8px var(--mks-accent-glow);
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .shellInput {

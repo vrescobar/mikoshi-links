@@ -152,6 +152,14 @@
  */
 /* Las SCANLINES viven ahora en una capa global (toda la web, ver App). Aquí se
    conserva la viñeta de tubo (curvatura) + el parpadeo de fósforo. */
+/* Capa de pantalla dentro del tubo (el boot). Bajo las scanlines (z 6) para que
+ * el CRT "tiña" el arranque; colapsa con el tubo al apagar. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+
 .scan {
   position: absolute;
   inset: 0;

@@ -6,9 +6,14 @@
 .glitch {
   position: relative;
   display: inline-block;
+  max-width: 100%;
   font-family: var(--mks-font-mono);
   letter-spacing: var(--mks-tracking-normal);
-  white-space: pre;
+  /* pre-wrap mantiene los espacios pero PERMITE envolver; overflow-wrap parte
+     tokens larguísimos (URLs/títulos sin espacios) para que no se desborden.
+     Las capas fantasma (inset:0) heredan el mismo ancho y envuelven igual. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .glitch__base {

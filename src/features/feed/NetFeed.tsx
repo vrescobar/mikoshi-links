@@ -1,27 +1,49 @@
-// NetFeed — la portada: el ARCHIVO COMPLETO de despachos paginado de 10 en 10,
-// con la paleta COMPLETA de tags. La barra de búsqueda filtra el feed in situ
-// (fuzzy GLOBAL sobre toda la BD) y, además, Ctrl/Cmd+K abre el PANEL de
-// búsqueda (overlay terminal) para saltar a un enlace. El estado (búsqueda, tag,
-// página) vive en la URL (deep-linking); cada enlace tiene permalink, favicon y
-// fecha relativa. Navegación con teclado: ◂▸ páginas, j/k cursor, ⏎ abre.
+// NetFeed — la portada, ahora dirigida por la shell. El viewport (índice o
+// ficha) se renderiza desde el `viewIntent` que fija la orden `display`; CADA
+// interacción (paginar, filtrar por tag, abrir ficha, permalink) despacha su
+// comando por el kernel. El footer es la consola TTY inline: escribe abajo y la
+// salida aparece bajo el feed. El estado (tag/página/ficha) vive en el runtime
+// del OS y se sincroniza con la URL allí (deep-linking). Navegación por teclado:
+// ◂▸ h/l páginas, j/k cursor, ⏎ abre el original, i ficha, //⌘K busca, ` consola.
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { api, type LinkItem, type Tag } from "../../lib/api";
-import { readUrlState, writeUrlState, linkPermalink } from "../../lib/urlState";
+import { api, type LinkItem } from "../../lib/api";
+import { GlitchImage } from "../../components/fx/GlitchImage";
 import { relTime } from "../../lib/relTime";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { useKeyboardShortcut } from "../../lib/useKeyboardShortcut";
 import { ConsoleFrame } from "../../components/fx/ConsoleFrame";
-import { ConsoleStatusBar } from "../../components/fx/ConsoleStatusBar";
 import type { Waveform } from "../../components/fx/Oscilloscope";
+import type { BootLine } from "../../components/fx/BootSequence";
 import { CommandPalette } from "../../components/fx/CommandPalette";
 import { NeonSign, type NeonFlicker } from "../../components/fx/NeonSign";
 import { GlitchText, type GlitchTrigger } from "../../components/fx/GlitchText";
 import { Favicon } from "../../components/Favicon";
+import { useShell } from "../shell/MikoshiShell";
+import { Console } from "../shell/Console";
+import { BootScreen } from "../shell/BootScreen";
 import styles from "./NetFeed.module.css";
 
 const BRAND = "Netfeed Salmorejo";
 /** Tamaño de página: el feed muestra 10 enlaces por página (paginado 10 en 10). */
 const PAGE_SIZE = 10;
+/** El boot se muestra SIEMPRE la primera visita (flag en localStorage) y, después,
+ *  sólo con un 10% de probabilidad. reboot/soulkiller lo fuerzan aparte. */
+const BOOT_FLAG = "nsp:booted";
+const BOOT_REPLAY_CHANCE = 0.1;
+
+function decideInitialBoot(): boolean {
+  try {
+    const booted = localStorage.getItem(BOOT_FLAG) === "1";
+    if (!booted) {
+      localStorage.setItem(BOOT_FLAG, "1");
+      return true; // primera visita: siempre arranca con el boot
+    }
+    return Math.random() < BOOT_REPLAY_CHANCE;
+  } catch {
+    // almacenamiento no disponible: muéstralo (comportamiento de primera vez)
+    return true;
+  }
+}
 /** El osciloscopio rota de figura en CADA cambio de página (indexado por pulse). */
 const FEED_WAVES: Waveform[] = ["composite", "sine", "square", "sawtooth", "triangle", "pulse"];
 
@@ -69,125 +91,173 @@ function fmtTs(iso: string): string {
   return `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
+/** Carga un fragmento (foto cifrada) y lo pinta en un GlitchImage. Mientras
+ *  descifra muestra un marco "descifrando"; si falla, SIGNAL LOST. El `key` del
+ *  padre re-monta esto por foto → el glitch="random" se re-tira en cada display. */
+function ImageStage({ fragmentId, name }: { fragmentId: string; name: string }) {
+  const [state, setState] = useState<{ src?: string; error?: boolean }>({});
+  useEffect(() => {
+    let alive = true;
+    setState({});
+    api
+      .fragmentData(fragmentId)
+      .then((src) => {
+        if (alive) setState({ src });
+      })
+      .catch(() => {
+        if (alive) setState({ error: true });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [fragmentId]);
+
+  if (state.error) {
+    return <GlitchImage broken aspectRatio="3 / 4" caption={`// ${name} · SIN PORTADORA`} />;
+  }
+  if (!state.src) {
+    return (
+      <GlitchImage glitch="interval" intensity="low" aspectRatio="3 / 4" caption={`// ${name} · DESCIFRANDO DATAGRAMA…`}>
+        <span class={styles.decoding}>DESCIFRANDO…</span>
+      </GlitchImage>
+    );
+  }
+  return (
+    <GlitchImage
+      src={state.src}
+      alt={name}
+      glitch="random"
+      fit="contain"
+      aspectRatio="3 / 4"
+      caption={`// ${name}`}
+    />
+  );
+}
+
 export function NetFeed() {
   const reduced = useReducedMotion();
-  const initial = useRef(readUrlState()).current;
+  // El OS es la fuente de verdad: la vista, la consola y el corpus salen de aquí.
+  const { dispatch, viewIntent, consoleLines, clearConsole, cwd, scopeOverride, corpus, tags, osReady, osError, rev, bootReplay, authPrompt, submitAuth } =
+    useShell();
 
-  const [allLinks, setAllLinks] = useState<LinkItem[]>([]);
-  const [allTags, setAllTags] = useState<Tag[]>([]);
-  const [activeTag, setActiveTag] = useState<string | null>(initial.tag);
-  const [page, setPage] = useState(initial.page);
+  // Estado puramente local de la GUI (no afecta a la shell).
   const [cursor, setCursor] = useState(-1);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  // En móvil la paleta de tags vive plegada bajo el botón FILTROS (se exprime
-  // el real estate). En desktop el CSS la muestra siempre, ignorando este flag.
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // FICHA dedicada: id del enlace abierto (o null = portada). Vive en la URL
-  // como ?link=id (deep-linking). El título sigue abriendo la web; la fecha y
-  // el glifo ▤ de cada fila — y la búsqueda — abren esta ficha.
-  const [selectedId, setSelectedId] = useState<string | null>(initial.link);
-  // Nonce de "recarga": sube en cada cambio de página. Dispara el latigazo del
-  // osciloscopio y el barrido de refresco del tubo (señal de datos nuevos).
-  const [pulse, setPulse] = useState(0);
-  // El scroll vive en la "pantalla" del ConsoleFrame; este ref deja subir arriba
-  // al pasar de página o abrir una ficha.
   const bodyRef = useRef<HTMLDivElement>(null);
+  const consoleInputRef = useRef<HTMLInputElement>(null);
 
-  const scrollBodyTop = useCallback(() => {
-    bodyRef.current?.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
-  }, [reduced]);
+  // ───────── la Máquina: el CRT es el monitor; el boot vive DENTRO del tubo ─────
+  // booting = arrancando (pantalla de boot sobre el viewport). El boot SÓLO ocurre
+  // al cargar la web y con reboot/soulkiller (bootReplay). `crt off` apaga el tubo
+  // y `crt on` lo re-enciende DONDE ESTABA (sin re-arrancar).
+  const [booting, setBooting] = useState(decideInitialBoot);
+  const [extraLines, setExtraLines] = useState<BootLine[]>([]);
+  const lastReplayTok = useRef(0);
+  useEffect(() => {
+    if (!bootReplay || bootReplay.token === lastReplayTok.current) return;
+    lastReplayTok.current = bootReplay.token;
+    setExtraLines(bootReplay.extraLines);
+    setBooting(true);
+  }, [bootReplay]);
+  const onBootDone = useCallback(() => {
+    setBooting(false);
+    setExtraLines([]);
+  }, []);
 
+  const focusConsole = useCallback(() => consoleInputRef.current?.focus(), []);
+  useKeyboardShortcut("`", focusConsole, { skipWhenTyping: true });
   const openPalette = useCallback((e?: KeyboardEvent) => {
     e?.preventDefault();
     setPaletteOpen(true);
   }, []);
   useKeyboardShortcut("mod+k", openPalette, { skipWhenTyping: false });
 
-  // Carga única: TODO el archivo de enlaces + la paleta completa de tags.
-  useEffect(() => {
-    let alive = true;
-    Promise.all([api.allLinks(), api.tags()])
-      .then(([feed, tagsRes]) => {
-        if (!alive) return;
-        setAllLinks(feed.links ?? []);
-        setAllTags(tagsRes.tags ?? []);
-        setError(null);
-      })
-      .catch((e: unknown) => alive && setError(String(e)))
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   const neon = useMemo(() => rollNeon(BRAND), []);
 
-  // Recuento de enlaces por tag (sobre todo el corpus) para los chips.
-  const tagCounts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const l of allLinks) for (const t of l.tags) m.set(t.label, (m.get(t.label) ?? 0) + 1);
-    return m;
-  }, [allLinks]);
-
-  // El feed navega TODO el archivo (orden cronológico inverso), filtrado sólo
-  // por tag. La BÚSQUEDA vive en el panel (overlay): la abre Ctrl+K o la barra.
-  const filtered = useMemo(
-    () => (activeTag ? allLinks.filter((l) => l.tags.some((t) => t.label === activeTag)) : allLinks),
-    [allLinks, activeTag],
-  );
-
-  // Al cambiar el tag, vuelve a la primera página y resetea el cursor.
-  useEffect(() => {
-    setPage(0);
-    setCursor(-1);
-  }, [activeTag]);
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount - 1);
+  // ───────── vista derivada del viewIntent ─────────
+  const detail = viewIntent?.view === "article" ? viewIntent.link : null;
+  const viewingDetail = viewIntent?.view === "article";
+  // Visor de texto genérico: cualquier fichero del VFS que `display` cargó y que
+  // no es ni feed ni ficha (p. ej. /etc/motd, all.md, un .json). Siempre con vuelta.
+  const textView = viewIntent?.view === "text" ? viewIntent : null;
+  const viewingText = viewIntent?.view === "text";
+  // Visor de imágenes (easter egg ~/photos) y su "404" (signal-lost). Ambos son
+  // modales con vuelta al archivo, igual que la ficha.
+  const imageView = viewIntent?.view === "image" ? viewIntent : null;
+  const viewingImage = viewIntent?.view === "image";
+  const signalView = viewIntent?.view === "signal-lost" ? viewIntent : null;
+  const viewingSignalLost = viewIntent?.view === "signal-lost";
+  const indexLinks = viewIntent?.view === "index" ? viewIntent.links : [];
+  const activeTag = viewIntent?.view === "index" ? viewIntent.tag : null;
+  const activeQuery = viewIntent?.view === "index" ? viewIntent.query : null;
+  const page = viewIntent?.view === "index" ? viewIntent.page : 0;
+  const pageCount = Math.max(1, Math.ceil(indexLinks.length / PAGE_SIZE));
+  const safePage = Math.min(Math.max(page, 0), pageCount - 1);
   const pageStart = safePage * PAGE_SIZE;
   const visible = useMemo(
-    () => filtered.slice(pageStart, pageStart + PAGE_SIZE),
-    [filtered, pageStart],
+    () => indexLinks.slice(pageStart, pageStart + PAGE_SIZE),
+    [indexLinks, pageStart],
   );
   const rowFx = useMemo(() => rollRowFx(visible), [visible]);
   const safeCursor = cursor < 0 ? -1 : Math.min(cursor, visible.length - 1);
 
-  // Sincroniza el estado del FEED con la URL (replaceState, sin ensuciar el
-  // historial). La URL de la FICHA la gestionan open/closeDetail con pushState
-  // (para que "atrás" del navegador funcione), así que aquí no la tocamos.
-  useEffect(() => {
-    if (selectedId) return;
-    writeUrlState({ q: "", tag: activeTag, page: safePage });
-  }, [activeTag, safePage, selectedId]);
+  const tagCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of corpus) for (const t of l.tags) m.set(t.label, (m.get(t.label) ?? 0) + 1);
+    return m;
+  }, [corpus]);
 
-  // Botón atrás/adelante del navegador: la URL es la fuente de verdad. Lee
-  // ?link=… (ficha) o tag/page (portada) y reconcilia el estado.
-  useEffect(() => {
-    const onPop = () => {
-      const s = readUrlState();
-      setSelectedId(s.link);
-      setActiveTag(s.tag);
-      setPage(s.page);
-      if (s.link) bodyRef.current?.scrollTo({ top: 0, behavior: "auto" });
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  const selectedIndex = useMemo(
+    () => (detail ? corpus.findIndex((l) => l.id === detail.id) : -1),
+    [corpus, detail],
+  );
 
-  // Permalink de entrada (?link=…): abre la ficha. Si el id no existe en el
-  // corpus (enlace viejo/borrado), cae a la portada.
-  const linkChecked = useRef(false);
-  useEffect(() => {
-    if (linkChecked.current || allLinks.length === 0) return;
-    linkChecked.current = true;
-    if (selectedId && !allLinks.some((l) => l.id === selectedId)) setSelectedId(null);
-  }, [allLinks, selectedId]);
+  const loading = !osReady && !osError;
+  const empty = osReady && corpus.length === 0;
+  const canPrev = safePage > 0;
+  const canNext = safePage < pageCount - 1;
 
-  // Resalta + hace scroll al enlace del permalink; el resalte se desvanece.
+  // ───────── handlers: cada interacción despacha su comando ─────────
+  const toggleTag = useCallback(
+    (label: string) =>
+      dispatch(activeTag === label ? "unfilter | display" : `filter --tag "${label}" | display`),
+    [dispatch, activeTag],
+  );
+  const openDetail = useCallback(
+    (id: string) => {
+      setPaletteOpen(false);
+      dispatch(`open ${id}`);
+    },
+    [dispatch],
+  );
+  const closeDetail = useCallback(() => {
+    if (detail) setHighlightId(detail.id);
+    dispatch("back");
+  }, [detail, dispatch]);
+  const copyPermalink = useCallback(
+    (id: string) => {
+      // `link` imprime el permalink ?display=… y `xclip` lo copia (Unix-fiel).
+      dispatch(`link ${id} | xclip`);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1400);
+    },
+    [dispatch],
+  );
+
+  // Al cambiar de vista (nonce rev), sube arriba la "pantalla".
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+  }, [rev, reduced]);
+
+  // Al cambiar el tag/página, resetea el cursor.
+  useEffect(() => {
+    setCursor(-1);
+  }, [activeTag, safePage]);
+
+  // Resalta + hace scroll al enlace tras volver de la ficha; se desvanece.
   useEffect(() => {
     if (!highlightId) return;
     const el = document.getElementById(`l-${highlightId}`);
@@ -196,79 +266,11 @@ export function NetFeed() {
     return () => clearTimeout(t);
   }, [highlightId, safePage, reduced]);
 
-  const canPrev = safePage > 0;
-  const canNext = safePage < pageCount - 1;
-  const goPage = (next: number) => {
-    const clamped = Math.min(Math.max(next, 0), pageCount - 1);
-    if (clamped !== safePage) {
-      setPulse((p) => p + 1);
-      scrollBodyTop();
-    }
-    setPage(clamped);
-    setCursor(-1);
-  };
-
-  const toggleTag = (label: string) => setActiveTag((cur) => (cur === label ? null : label));
-
-  // ───────── ficha dedicada (detalle) ─────────
-  const selected = useMemo(
-    () => (selectedId ? allLinks.find((l) => l.id === selectedId) ?? null : null),
-    [allLinks, selectedId],
-  );
-  const viewingDetail = selectedId !== null;
-  const selectedIndex = useMemo(
-    () => (selectedId ? allLinks.findIndex((l) => l.id === selectedId) : -1),
-    [allLinks, selectedId],
-  );
-
-  const openDetail = useCallback((id: string) => {
-    setPaletteOpen(false);
-    setSelectedId(id);
-    // PUSH (no replace) para que el botón "atrás" del navegador vuelva al feed.
-    window.history.pushState({ view: "detail" }, "", `?link=${encodeURIComponent(id)}`);
-    bodyRef.current?.scrollTo({ top: 0, behavior: "auto" });
-  }, []);
-
-  const closeDetail = useCallback(() => {
-    if (!selectedId) return;
-    setHighlightId(selectedId);
-    // Si llegamos a la ficha desde dentro de la app (pushState), delegamos en el
-    // historial: "atrás" del navegador y este botón quedan simétricos y el
-    // listener popstate sincroniza el estado.
-    const st = window.history.state as { view?: string } | null;
-    if (st?.view === "detail") {
-      window.history.back();
-      return;
-    }
-    // Entrada directa por deep-link (?link=…): no hay feed detrás; cae a la
-    // portada y la lleva a la página que contiene el enlace.
-    setSelectedId(null);
-    const idx = filtered.findIndex((l) => l.id === selectedId);
-    if (idx >= 0) setPage(Math.floor(idx / PAGE_SIZE));
-  }, [selectedId, filtered]);
-
-  const copyPermalink = (id: string) => {
-    try {
-      void navigator.clipboard?.writeText(linkPermalink(id));
-    } catch {
-      /* clipboard no disponible: la URL igual queda en el botón (title) */
-    }
-    setCopiedId(id);
-    setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1400);
-  };
-
-  // Atajos globales (ignorados al escribir): ◂/▸ y h/l páginas, j/k cursor,
-  // ⏎ abre el enlace enfocado (web), "i" abre su ficha, "/" busca, Esc limpia.
-  // En la ficha, Esc vuelve a la portada y la navegación del feed se desactiva.
-  const live = useRef({ canPrev, canNext, visible, cursor: safeCursor, viewingDetail, closeDetail });
-  live.current = { canPrev, canNext, visible, cursor: safeCursor, viewingDetail, closeDetail };
+  // Atajos globales (ignorados al escribir). En la ficha sólo Esc (volver).
+  const inModalView = viewingDetail || viewingText || viewingImage || viewingSignalLost;
+  const live = useRef({ canPrev, canNext, visible, cursor: safeCursor, inModalView, closeDetail, dispatch });
+  live.current = { canPrev, canNext, visible, cursor: safeCursor, inModalView, closeDetail, dispatch };
   useEffect(() => {
-    const bumpPage = (delta: number) => {
-      setPulse((p) => p + 1);
-      bodyRef.current?.scrollTo({ top: 0, behavior: "auto" });
-      setPage((p) => Math.max(p + delta, 0));
-      setCursor(-1);
-    };
     const onKey = (e: KeyboardEvent) => {
       const t = e.target;
       if (t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) {
@@ -276,9 +278,8 @@ export function NetFeed() {
         return;
       }
       const s = live.current;
-      // En la ficha dedicada sólo escuchamos Esc (volver). El resto del control
-      // del feed (páginas/cursor) no aplica aquí.
-      if (s.viewingDetail) {
+      // Ficha, texto, imagen y signal-lost son modales: sólo Esc (vuelve al archivo).
+      if (s.inModalView) {
         if (e.key === "Escape") {
           e.preventDefault();
           s.closeDetail();
@@ -290,14 +291,14 @@ export function NetFeed() {
         case "h":
           if (s.canPrev) {
             e.preventDefault();
-            bumpPage(-1);
+            s.dispatch("prev");
           }
           break;
         case "ArrowRight":
         case "l":
           if (s.canNext) {
             e.preventDefault();
-            bumpPage(1);
+            s.dispatch("next");
           }
           break;
         case "j":
@@ -312,16 +313,15 @@ export function NetFeed() {
           const target = s.visible[s.cursor];
           if (s.cursor >= 0 && target) {
             e.preventDefault();
-            window.open(target.url, "_blank", "noopener,noreferrer");
+            s.dispatch(`links "${target.url}"`);
           }
           break;
         }
         case "i": {
-          // Abre la ficha del enlace enfocado por el cursor j/k.
           const target = s.visible[s.cursor];
           if (s.cursor >= 0 && target) {
             e.preventDefault();
-            openDetail(target.id);
+            s.dispatch(`open ${target.id}`);
           }
           break;
         }
@@ -330,34 +330,60 @@ export function NetFeed() {
           setPaletteOpen(true);
           break;
         case "Escape":
-          setActiveTag(null);
+          s.dispatch("unfilter | display");
           break;
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openDetail]);
+  }, []);
 
-  // Mantén el cursor enfocado a la vista al navegar con j/k.
+  // Mantén el cursor a la vista al navegar con j/k.
   useEffect(() => {
     if (safeCursor < 0) return;
     const row = visible[safeCursor];
     if (row) document.getElementById(`l-${row.id}`)?.scrollIntoView({ block: "nearest" });
   }, [safeCursor, visible]);
 
-  const empty = !loading && allLinks.length === 0;
-  const statusMeta = `pág ${safePage + 1}/${pageCount} · ${filtered.length} SEÑALES${
-    activeTag ? " · FILTRADO" : ""
-  }`;
+  const scopePing = rev + (scopeOverride?.ping ?? 0);
+  const scopeWave = scopeOverride?.wave ?? FEED_WAVES[safePage % FEED_WAVES.length] ?? "pulse";
+  const basename = (p: string) => p.split("/").filter(Boolean).pop() ?? p;
+  const textName = textView ? basename(textView.path) : "";
+  const pillText = viewingImage
+    ? `IMG · ${imageView?.name ?? ""}`
+    : viewingSignalLost
+      ? `SIGNAL LOST · ${signalView ? basename(signalView.path) : ""}`
+      : viewingText
+        ? `VISOR · ${textName}`
+        : viewingDetail
+          ? `FICHA${detail ? ` · ${detail.domain}` : ""}`
+          : `NETFEED · ${safePage + 1}/${pageCount}`;
+  const hints = inModalView
+    ? "esc vuelve · `back`"
+    : "/ busca · j/k ⏎ · i ficha · ◂ ▸ · ` consola";
 
-  // El navegador de páginas (◂ pág ▸) se dibuja arriba y, repetido, al FINAL de
-  // la lista tras hacer scroll. `bottom` sólo cambia algún matiz visual.
+  const consoleFooter = (
+    <Console
+      lines={consoleLines}
+      dispatch={(s) => dispatch(s)}
+      clearConsole={clearConsole}
+      scopeWave={scopeWave}
+      scopePing={scopePing}
+      cwd={cwd}
+      pill={pillText}
+      hints={hints}
+      inputRef={consoleInputRef}
+      authPrompt={authPrompt}
+      submitAuth={submitAuth}
+    />
+  );
+
   const renderPager = (bottom: boolean) => (
     <div class={`${styles.dayNav} ${bottom ? styles.dayNavBottom : ""}`}>
       <button
         type="button"
         class={styles.dayBtn}
-        onClick={() => goPage(safePage - 1)}
+        onClick={() => dispatch("prev")}
         disabled={!canPrev}
         aria-label="Página anterior"
       >
@@ -372,7 +398,7 @@ export function NetFeed() {
       <button
         type="button"
         class={styles.dayBtn}
-        onClick={() => goPage(safePage + 1)}
+        onClick={() => dispatch("next")}
         disabled={!canNext}
         aria-label="Página siguiente"
       >
@@ -396,269 +422,366 @@ export function NetFeed() {
           />
         }
         brandSub={
-          viewingDetail
-            ? `FICHA${selected ? ` · ${selected.domain}` : ""}`
-            : `ARCHIVO · ${allLinks.length} ENLACES`
+          viewingImage
+            ? `IMG · ${imageView?.name ?? ""}`
+            : viewingSignalLost
+              ? "SIN PORTADORA"
+              : viewingText
+                ? `VISOR · ${textName}`
+                : viewingDetail
+                  ? `FICHA${detail ? ` · ${detail.domain}` : ""}`
+                  : `ARCHIVO · ${corpus.length} ENLACES`
         }
         meta={
-          viewingDetail
-            ? [
-                { key: "reg", value: selectedIndex >= 0 ? `#${selectedIndex + 1}` : "—" },
-                { key: "de", value: allLinks.length, optional: true },
-              ]
-            : [
-                { key: "pág", value: `${safePage + 1}/${pageCount}` },
-                { key: "señales", value: filtered.length, optional: true },
-              ]
+          viewingImage
+            ? [{ key: "img", value: imageView?.name ?? "" }]
+            : viewingSignalLost
+              ? [{ key: "feed", value: "—" }]
+              : viewingText
+                ? [
+                    { key: "fichero", value: textName },
+                    { key: "líneas", value: textView?.lines.length ?? 0, optional: true },
+                  ]
+                : viewingDetail
+                  ? [
+                      { key: "reg", value: selectedIndex >= 0 ? `#${selectedIndex + 1}` : "—" },
+                      { key: "de", value: corpus.length, optional: true },
+                    ]
+                  : [
+                      { key: "pág", value: `${safePage + 1}/${pageCount}` },
+                      { key: "señales", value: indexLinks.length, optional: true },
+                    ]
         }
         command={{
           label: "⌘K BUSCAR",
           onTrigger: () => setPaletteOpen(true),
           ariaLabel: "Abrir panel de búsqueda (Ctrl+K)",
         }}
-        footer={
-          viewingDetail ? (
-            <ConsoleStatusBar
-              pill={{ label: "FICHA", tone: "secondary" }}
-              prompt="$"
-              meta={selected ? `cat ${selected.domain}` : "—"}
-              hints="esc vuelve al archivo"
-              scope={{ wave: "sine", tone: "tertiary", ping: pulse }}
-            />
-          ) : (
-            <ConsoleStatusBar
-              pill={{ label: "NETFEED" }}
-              prompt="$"
-              meta={statusMeta}
-              hints="/ busca · j/k ⏎ · i ficha · ◂ ▸ páginas · esc limpia"
-              scope={{ wave: FEED_WAVES[pulse % FEED_WAVES.length], tone: "accent", ping: pulse }}
-            />
-          )
-        }
+        footer={consoleFooter}
+        overlay={booting ? <BootScreen extraLines={extraLines} onDone={onBootDone} /> : null}
       >
-        {viewingDetail ? (
+        {viewingImage ? (
+          renderImageViewer()
+        ) : viewingSignalLost ? (
+          renderSignalLost()
+        ) : viewingText ? (
+          renderTextViewer()
+        ) : viewingDetail ? (
           renderDetail()
         ) : (
-        <div class={styles.feedBody}>
-          {/* Barrido de refresco del tubo al pasar de página (señal de datos
-              nuevos). Re-monta por `key={pulse}` para re-disparar la animación. */}
-          {!reduced && <div key={pulse} class={styles.reloadFlash} aria-hidden="true" />}
-          {/* ───────── page nav + search ───────── */}
-          <div class={styles.controls}>
-            {renderPager(false)}
-
-            {/* La barra de búsqueda dispara el MISMO panel que Ctrl+K. */}
-            <div class={styles.searchWrap} onClick={() => setPaletteOpen(true)}>
-              <span class={styles.searchPrompt} aria-hidden="true">
-                ⌕
-              </span>
-              <input
-                class={styles.search}
-                type="search"
-                readOnly
-                placeholder="buscar en todo el archivo…  ( / )"
-                onFocus={() => setPaletteOpen(true)}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  setPaletteOpen(true);
-                }}
-                aria-label="Abrir panel de búsqueda (Ctrl+K)"
-              />
-              <span class={styles.searchKbd} aria-hidden="true">
-                ⌘K
-              </span>
-            </div>
-          </div>
-
-          {/* ───────── tag filter chips (TODA la paleta, con recuento) ─────────
-              En móvil van plegados bajo FILTROS; en desktop el CSS los muestra
-              siempre y oculta el botón. */}
-          {allTags.length > 0 && (
-            <div class={styles.filterSection}>
-              <button
-                type="button"
-                class={`${styles.filterToggle} ${filtersOpen ? styles.filterToggleOn : ""}`}
-                onClick={() => setFiltersOpen((o) => !o)}
-                aria-expanded={filtersOpen}
-                aria-controls="netfeed-tags"
-              >
-                <span class={styles.filterIcon} aria-hidden="true">
-                  ▤
+          <div class={styles.feedBody}>
+            {!reduced && <div key={rev} class={styles.reloadFlash} aria-hidden="true" />}
+            {/* ───────── page nav + search ───────── */}
+            <div class={styles.controls}>
+              {renderPager(false)}
+              <div class={styles.searchWrap} onClick={() => setPaletteOpen(true)}>
+                <span class={styles.searchPrompt} aria-hidden="true">
+                  ⌕
                 </span>
-                FILTROS
-                {activeTag && (
-                  <span class={styles.filterBadge}>· {activeTag}</span>
+                <input
+                  class={styles.search}
+                  type="search"
+                  readOnly
+                  value={activeQuery ?? ""}
+                  placeholder="buscar en todo el archivo…  ( / )"
+                  onFocus={() => setPaletteOpen(true)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setPaletteOpen(true);
+                  }}
+                  aria-label="Abrir panel de búsqueda (Ctrl+K)"
+                />
+                {activeQuery ? (
+                  <button
+                    type="button"
+                    class={styles.searchClear}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      dispatch("article-index | display");
+                    }}
+                    title="Limpiar búsqueda"
+                    aria-label="Limpiar búsqueda"
+                  >
+                    ✕
+                  </button>
+                ) : (
+                  <span class={styles.searchKbd} aria-hidden="true">
+                    ⌘K
+                  </span>
                 )}
-                <span class={styles.filterCaret} aria-hidden="true">
-                  {filtersOpen ? "▴" : "▾"}
-                </span>
-              </button>
-              <div
-                id="netfeed-tags"
-                class={`${styles.tagGroup} ${filtersOpen ? styles.tagGroupOpen : ""}`}
-                role="group"
-                aria-label="Filtrar por tag"
-              >
+              </div>
+            </div>
+
+            {/* ───────── tag filter chips ───────── */}
+            {tags.length > 0 && (
+              <div class={styles.filterSection}>
                 <button
                   type="button"
-                  class={`${styles.tagChip} ${activeTag === null ? styles.tagOn : ""}`}
-                  onClick={() => setActiveTag(null)}
+                  class={`${styles.filterToggle} ${filtersOpen ? styles.filterToggleOn : ""}`}
+                  onClick={() => setFiltersOpen((o) => !o)}
+                  aria-expanded={filtersOpen}
+                  aria-controls="netfeed-tags"
                 >
-                  ✦ TODO · {allLinks.length}
+                  <span class={styles.filterIcon} aria-hidden="true">
+                    ▤
+                  </span>
+                  FILTROS
+                  {activeTag && <span class={styles.filterBadge}>· {activeTag}</span>}
+                  <span class={styles.filterCaret} aria-hidden="true">
+                    {filtersOpen ? "▴" : "▾"}
+                  </span>
                 </button>
-                {allTags.map((t) => (
+                <div
+                  id="netfeed-tags"
+                  class={`${styles.tagGroup} ${filtersOpen ? styles.tagGroupOpen : ""}`}
+                  role="group"
+                  aria-label="Filtrar por tag"
+                >
                   <button
-                    key={t.id}
                     type="button"
-                    class={`${styles.tagChip} ${activeTag === t.label ? styles.tagOn : ""}`}
-                    style={{ ["--tag-color" as string]: t.color }}
-                    aria-pressed={activeTag === t.label}
-                    onClick={() => toggleTag(t.label)}
+                    class={`${styles.tagChip} ${activeTag === null ? styles.tagOn : ""}`}
+                    onClick={() => dispatch("unfilter | display")}
                   >
-                    {t.glyph ? `${t.glyph} ` : ""}
-                    {t.label}
-                    <span class={styles.tagCount}> · {tagCounts.get(t.label) ?? 0}</span>
+                    ✦ TODO · {corpus.length}
                   </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ───────── estados ───────── */}
-          {loading && <p class={styles.note}>cargando despachos…</p>}
-          {error && <p class={styles.note}>error: {error}</p>}
-          {empty && <p class={styles.note}>sin noticias todavía — mikoshi aún no ha publicado nada.</p>}
-          {!loading && !error && !empty && visible.length === 0 && (
-            <p class={styles.note}>// SIN SEÑAL EN ESTE CANAL</p>
-          )}
-
-          {/* ───────── neon table ───────── */}
-          {visible.length > 0 && (
-            <div class={styles.tableWrap}>
-              <span class={styles.bracketTL} aria-hidden="true" />
-              <span class={styles.bracketBR} aria-hidden="true" />
-              <div class={styles.table}>
-                <div class={styles.head} aria-hidden="true">
-                  <span class={styles.hRank}>#</span>
-                  <span class={styles.hMain}>DESPACHO</span>
-                </div>
-                <ol class={styles.list}>
-                  {visible.map((link, i) => (
-                    <li
-                      key={link.id}
-                      id={`l-${link.id}`}
-                      class={[
-                        styles.row,
-                        rowFx.interfere.has(link.id) ? styles.interference : "",
-                        i === safeCursor ? styles.rowCursor : "",
-                        link.id === highlightId ? styles.rowHighlight : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" ")}
-                      style={{ ["--mks-i" as string]: i }}
+                  {tags.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      class={`${styles.tagChip} ${activeTag === t.label ? styles.tagOn : ""}`}
+                      style={{ ["--tag-color" as string]: t.color }}
+                      aria-pressed={activeTag === t.label}
+                      onClick={() => toggleTag(t.label)}
                     >
-                      <span class={styles.rank}>{String(pageStart + i + 1).padStart(2, "0")}</span>
-                      <div class={styles.main}>
-                        <a class={styles.title} href={link.url} target="_blank" rel="noreferrer">
-                          <Favicon domain={link.domain} class={styles.favicon} />
-                          {!reduced && rowFx.glitch.has(link.id) ? (
-                            <GlitchText text={link.title} trigger={rowFx.triggers[link.id] ?? "interval"} />
-                          ) : (
-                            link.title
-                          )}
-                          <span class={styles.domain}>({link.domain})</span>
-                        </a>
-                        {link.summary && (
-                          <button
-                            type="button"
-                            class={styles.summary}
-                            onClick={() => openDetail(link.id)}
-                            title="Ver ficha dedicada (toda la metadata)"
-                          >
-                            {link.summary}
-                          </button>
-                        )}
-                        <div class={styles.metaRow}>
-                          {/* La fecha (con su glifo ▤) abre la FICHA dedicada —
-                              el título de arriba sigue yendo a la web externa. */}
-                          <button
-                            type="button"
-                            class={styles.linkDate}
-                            onClick={() => openDetail(link.id)}
-                            title={`${link.day} · ver ficha`}
-                            aria-label={`Ver ficha de "${link.title}"`}
-                          >
-                            <span class={styles.dateGlyph} aria-hidden="true">▤</span> {relTime(link.day)}
-                          </button>
-                          <button
-                            type="button"
-                            class={styles.fichaBtn}
-                            onClick={() => openDetail(link.id)}
-                            title="Ver ficha dedicada (toda la metadata)"
-                            aria-label="Ver ficha dedicada"
-                          >
-                            ◳ ficha
-                          </button>
-                          <button
-                            type="button"
-                            class={styles.permalink}
-                            onClick={() => copyPermalink(link.id)}
-                            title="Copiar enlace permanente"
-                            aria-label="Copiar enlace permanente"
-                          >
-                            {copiedId === link.id ? "✓ copiado" : "# enlace"}
-                          </button>
-                          {link.tags.length > 0 && (
-                            <div class={styles.tags}>
-                              {link.tags.map((t) => (
-                                <button
-                                  key={t.id}
-                                  type="button"
-                                  class={`${styles.tag} ${activeTag === t.label ? styles.tagActive : ""}`}
-                                  style={{ ["--tag-color" as string]: t.color }}
-                                  onClick={() => toggleTag(t.label)}
-                                  title={`Filtrar por ${t.label}`}
-                                >
-                                  {t.glyph ? `${t.glyph} ` : ""}
-                                  {t.label}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </li>
+                      {t.glyph ? `${t.glyph} ` : ""}
+                      {t.label}
+                      <span class={styles.tagCount}> · {tagCounts.get(t.label) ?? 0}</span>
+                    </button>
                   ))}
-                </ol>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* ───────── pager inferior (tras scroll) ───────── */}
-          {visible.length > 0 && pageCount > 1 && (
-            <div class={styles.bottomNav}>
-              <span class={styles.bottomRule} aria-hidden="true">// FIN DE PÁGINA {safePage + 1}/{pageCount}</span>
-              {renderPager(true)}
-            </div>
-          )}
-        </div>
+            {/* ───────── estados ───────── */}
+            {loading && <p class={styles.note}>cargando despachos…</p>}
+            {osError && <p class={styles.note}>error: {osError}</p>}
+            {empty && <p class={styles.note}>sin noticias todavía — mikoshi aún no ha publicado nada.</p>}
+            {!loading && !osError && !empty && visible.length === 0 && (
+              <p class={styles.note}>// SIN SEÑAL EN ESTE CANAL</p>
+            )}
+
+            {/* ───────── neon table ───────── */}
+            {visible.length > 0 && (
+              <div class={styles.tableWrap}>
+                <span class={styles.bracketTL} aria-hidden="true" />
+                <span class={styles.bracketBR} aria-hidden="true" />
+                <div class={styles.table}>
+                  <div class={styles.head} aria-hidden="true">
+                    <span class={styles.hRank}>#</span>
+                    <span class={styles.hMain}>DESPACHO</span>
+                  </div>
+                  <ol class={styles.list}>
+                    {visible.map((link, i) => (
+                      <li
+                        key={link.id}
+                        id={`l-${link.id}`}
+                        class={[
+                          styles.row,
+                          rowFx.interfere.has(link.id) ? styles.interference : "",
+                          i === safeCursor ? styles.rowCursor : "",
+                          link.id === highlightId ? styles.rowHighlight : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                        style={{ ["--mks-i" as string]: i }}
+                      >
+                        <span class={styles.rank}>{String(pageStart + i + 1).padStart(2, "0")}</span>
+                        <div class={styles.main}>
+                          <a
+                            class={styles.title}
+                            href={link.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => {
+                              // Clic normal → pasa por la shell (links <url>); deja
+                              // cmd/ctrl/shift/clic-medio al navegador (abrir/copiar).
+                              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                              e.preventDefault();
+                              dispatch(`links "${link.url}"`);
+                            }}
+                          >
+                            <Favicon domain={link.domain} class={styles.favicon} />
+                            {!reduced && rowFx.glitch.has(link.id) ? (
+                              <GlitchText text={link.title} trigger={rowFx.triggers[link.id] ?? "interval"} />
+                            ) : (
+                              link.title
+                            )}
+                            <span class={styles.domain}>({link.domain})</span>
+                          </a>
+                          {link.summary && (
+                            <button
+                              type="button"
+                              class={styles.summary}
+                              onClick={() => openDetail(link.id)}
+                              title="Ver ficha dedicada (toda la metadata)"
+                            >
+                              {link.summary}
+                            </button>
+                          )}
+                          <div class={styles.metaRow}>
+                            <button
+                              type="button"
+                              class={styles.linkDate}
+                              onClick={() => openDetail(link.id)}
+                              title={`${link.day} · ver ficha`}
+                              aria-label={`Ver ficha de "${link.title}"`}
+                            >
+                              <span class={styles.dateGlyph} aria-hidden="true">▤</span> {relTime(link.day)}
+                            </button>
+                            <button
+                              type="button"
+                              class={styles.fichaBtn}
+                              onClick={() => openDetail(link.id)}
+                              title="Ver ficha dedicada (toda la metadata)"
+                              aria-label="Ver ficha dedicada"
+                            >
+                              ◳ ficha
+                            </button>
+                            <button
+                              type="button"
+                              class={styles.permalink}
+                              onClick={() => copyPermalink(link.id)}
+                              title="Copiar enlace permanente"
+                              aria-label="Copiar enlace permanente"
+                            >
+                              {copiedId === link.id ? "✓ copiado" : "# enlace"}
+                            </button>
+                            {link.tags.length > 0 && (
+                              <div class={styles.tags}>
+                                {link.tags.map((t) => (
+                                  <button
+                                    key={t.id}
+                                    type="button"
+                                    class={`${styles.tag} ${activeTag === t.label ? styles.tagActive : ""}`}
+                                    style={{ ["--tag-color" as string]: t.color }}
+                                    onClick={() => toggleTag(t.label)}
+                                    title={`Filtrar por ${t.label}`}
+                                  >
+                                    {t.glyph ? `${t.glyph} ` : ""}
+                                    {t.label}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+            )}
+
+            {/* ───────── pager inferior ───────── */}
+            {visible.length > 0 && pageCount > 1 && (
+              <div class={styles.bottomNav}>
+                <span class={styles.bottomRule} aria-hidden="true">// FIN DE PÁGINA {safePage + 1}/{pageCount}</span>
+                {renderPager(true)}
+              </div>
+            )}
+          </div>
         )}
       </ConsoleFrame>
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        links={allLinks}
+        links={corpus}
+        cwd={cwd}
         onSelect={openDetail}
+        onSearch={(q) => dispatch(`search "${q}" | display`)}
       />
     </>
   );
 
-  // ───────── render de la FICHA dedicada (toda la metadata de la BD) ─────────
+  // ───────── visor de texto genérico (cualquier fichero del VFS) ─────────
+  // `display <fichero>` que no es feed ni ficha cae aquí: se vuelca el contenido
+  // tal cual en el CRT, con la vuelta al archivo SIEMPRE disponible.
+  function renderTextViewer() {
+    return (
+      <div class={styles.detail}>
+        {!reduced && <div key={`t-${textView?.path ?? ""}`} class={styles.reloadFlash} aria-hidden="true" />}
+
+        <div class={styles.detailBar}>
+          <button type="button" class={styles.backBtn} onClick={closeDetail}>
+            ◂ ARCHIVO
+          </button>
+          <span class={styles.textPath} title={textView?.path}>
+            {textView?.path}
+          </span>
+          <span class={styles.detailKbd} aria-hidden="true">esc</span>
+        </div>
+
+        <div class={styles.textDoc}>
+          <span class={styles.bracketTL} aria-hidden="true" />
+          <span class={styles.bracketBR} aria-hidden="true" />
+          <pre class={styles.textPre}>{textView ? textView.lines.join("\n") : ""}</pre>
+        </div>
+      </div>
+    );
+  }
+
+  // ───────── visor de imágenes (easter egg ~/photos) ─────────
+  // Panel tipo ficha: barra de vuelta + la foto en un GlitchImage con glitch
+  // aleatorio cada vez. Los bytes llegan ofuscados (datagrama XML) y se decodifican
+  // en memoria; si falla la descarga/decodificación → SIGNAL LOST.
+  function renderImageViewer() {
+    if (!imageView) return null;
+    return (
+      <div class={styles.detail}>
+        {!reduced && <div key={`i-${imageView.path}`} class={styles.reloadFlash} aria-hidden="true" />}
+        <div class={styles.detailBar}>
+          <button type="button" class={styles.backBtn} onClick={closeDetail}>
+            ◂ ARCHIVO
+          </button>
+          <span class={styles.textPath} title={imageView.path}>
+            {imageView.path}
+          </span>
+          <span class={styles.detailKbd} aria-hidden="true">esc</span>
+        </div>
+        <div class={styles.imageWrap}>
+          <ImageStage fragmentId={imageView.fragmentId} name={imageView.name} />
+        </div>
+      </div>
+    );
+  }
+
+  // ───────── SIGNAL LOST — el "404" del visor del CRT ─────────
+  function renderSignalLost() {
+    return (
+      <div class={styles.detail}>
+        {!reduced && <div key={`s-${signalView?.path ?? ""}`} class={styles.reloadFlash} aria-hidden="true" />}
+        <div class={styles.detailBar}>
+          <button type="button" class={styles.backBtn} onClick={closeDetail}>
+            ◂ ARCHIVO
+          </button>
+          <span class={styles.textPath} title={signalView?.path}>
+            {signalView?.path}
+          </span>
+          <span class={styles.detailKbd} aria-hidden="true">esc</span>
+        </div>
+        <div class={styles.imageWrap}>
+          <GlitchImage broken aspectRatio="4 / 3" caption={`// ${signalView ? basename(signalView.path) : "SEÑAL"} · SIN PORTADORA`} />
+        </div>
+      </div>
+    );
+  }
+
+  // ───────── render de la FICHA dedicada (toda la metadata) ─────────
   function renderDetail() {
     return (
       <div class={styles.detail}>
-        {/* Re-disparo del barrido al entrar en la ficha. */}
-        {!reduced && <div key={`d-${selectedId}`} class={styles.reloadFlash} aria-hidden="true" />}
+        {!reduced && <div key={`d-${detail?.id ?? ""}`} class={styles.reloadFlash} aria-hidden="true" />}
 
         <div class={styles.detailBar}>
           <button type="button" class={styles.backBtn} onClick={closeDetail}>
@@ -667,37 +790,47 @@ export function NetFeed() {
           <span class={styles.detailKbd} aria-hidden="true">esc</span>
         </div>
 
-        {!selected && !loading && (
+        {!detail && !loading && (
           <p class={styles.note}>// FICHA NO ENCONTRADA — el enlace pudo borrarse del archivo.</p>
         )}
 
-        {selected && (
+        {detail && (
           <article class={styles.dossier}>
             <span class={styles.bracketTL} aria-hidden="true" />
             <span class={styles.bracketBR} aria-hidden="true" />
 
             <header class={styles.dossierHead}>
               <div class={styles.dossierEyebrow}>
-                <Favicon domain={selected.domain} class={styles.favicon} />
-                <span class={styles.dossierDomain}>{selected.domain}</span>
+                <Favicon domain={detail.domain} class={styles.favicon} />
+                <span class={styles.dossierDomain}>{detail.domain}</span>
                 {selectedIndex >= 0 && (
                   <span class={styles.dossierIdx}>
-                    · REG {String(selectedIndex + 1).padStart(3, "0")}/{allLinks.length}
+                    · REG {String(selectedIndex + 1).padStart(3, "0")}/{corpus.length}
                   </span>
                 )}
               </div>
               <h1 class={styles.dossierTitle}>
-                {!reduced ? <GlitchText text={selected.title} trigger="interval" /> : selected.title}
+                {!reduced ? <GlitchText text={detail.title} trigger="interval" /> : detail.title}
               </h1>
-              <a class={styles.openExt} href={selected.url} target="_blank" rel="noreferrer">
+              <a
+                class={styles.openExt}
+                href={detail.url}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                  e.preventDefault();
+                  dispatch(`links "${detail.url}"`);
+                }}
+              >
                 ABRIR ORIGINAL <span aria-hidden="true">↗</span>
               </a>
             </header>
 
-            {selected.summary && (
+            {detail.summary && (
               <section class={styles.dossierSection}>
                 <h2 class={styles.dossierLabel}>RESUMEN</h2>
-                <p class={styles.dossierSummary}>{selected.summary}</p>
+                <p class={styles.dossierSummary}>{detail.summary}</p>
               </section>
             )}
 
@@ -707,62 +840,69 @@ export function NetFeed() {
                 <div class={styles.metaCell}>
                   <dt class={styles.metaCellKey}>URL</dt>
                   <dd class={styles.metaCellVal}>
-                    <a class={styles.urlVal} href={selected.url} target="_blank" rel="noreferrer">
-                      {selected.url}
+                    <a
+                      class={styles.urlVal}
+                      href={detail.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                        e.preventDefault();
+                        dispatch(`links "${detail.url}"`);
+                      }}
+                    >
+                      {detail.url}
                     </a>
                   </dd>
                 </div>
                 <div class={styles.metaCell}>
                   <dt class={styles.metaCellKey}>DOMINIO</dt>
-                  <dd class={styles.metaCellVal}>{selected.domain}</dd>
+                  <dd class={styles.metaCellVal}>{detail.domain}</dd>
                 </div>
                 <div class={styles.metaCell}>
                   <dt class={styles.metaCellKey}>COMPARTIDO</dt>
                   <dd class={styles.metaCellVal}>
-                    <time dateTime={selected.day}>
-                      {selected.day} · {relTime(selected.day)}
+                    <time dateTime={detail.day}>
+                      {detail.day} · {relTime(detail.day)}
                     </time>
                   </dd>
                 </div>
-                {selected.createdAt && (
+                {detail.createdAt && (
                   <div class={styles.metaCell}>
                     <dt class={styles.metaCellKey}>ARCHIVADO</dt>
-                    <dd class={styles.metaCellVal}>{fmtTs(selected.createdAt)}</dd>
+                    <dd class={styles.metaCellVal}>{fmtTs(detail.createdAt)}</dd>
                   </div>
                 )}
-                {selected.updatedAt && selected.updatedAt !== selected.createdAt && (
+                {detail.updatedAt && detail.updatedAt !== detail.createdAt && (
                   <div class={styles.metaCell}>
                     <dt class={styles.metaCellKey}>ACTUALIZADO</dt>
-                    <dd class={styles.metaCellVal}>{fmtTs(selected.updatedAt)}</dd>
+                    <dd class={styles.metaCellVal}>{fmtTs(detail.updatedAt)}</dd>
                   </div>
                 )}
-                {typeof selected.sortRank === "number" && (
+                {typeof detail.sortRank === "number" && (
                   <div class={styles.metaCell}>
                     <dt class={styles.metaCellKey}>ORDEN/DÍA</dt>
-                    <dd class={styles.metaCellVal}>{selected.sortRank}</dd>
+                    <dd class={styles.metaCellVal}>{detail.sortRank}</dd>
                   </div>
                 )}
                 <div class={styles.metaCell}>
                   <dt class={styles.metaCellKey}>ID</dt>
-                  <dd class={`${styles.metaCellVal} ${styles.idVal}`}>{selected.id}</dd>
+                  <dd class={`${styles.metaCellVal} ${styles.idVal}`}>{detail.id}</dd>
                 </div>
               </dl>
             </section>
 
-            {selected.tags.length > 0 && (
+            {detail.tags.length > 0 && (
               <section class={styles.dossierSection}>
                 <h2 class={styles.dossierLabel}>TAGS</h2>
                 <div class={styles.tags}>
-                  {selected.tags.map((t) => (
+                  {detail.tags.map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       class={styles.tag}
                       style={{ ["--tag-color" as string]: t.color }}
-                      onClick={() => {
-                        setActiveTag(t.label);
-                        setSelectedId(null);
-                      }}
+                      onClick={() => dispatch(`filter --tag "${t.label}" | display`)}
                       title={`Ver archivo de ${t.label}`}
                     >
                       {t.glyph ? `${t.glyph} ` : ""}
@@ -777,10 +917,10 @@ export function NetFeed() {
               <button
                 type="button"
                 class={styles.permalink}
-                onClick={() => copyPermalink(selected.id)}
+                onClick={() => copyPermalink(detail.id)}
                 title="Copiar enlace permanente a esta ficha"
               >
-                {copiedId === selected.id ? "✓ permalink copiado" : "# copiar permalink"}
+                {copiedId === detail.id ? "✓ permalink copiado" : "# copiar permalink"}
               </button>
             </div>
           </article>

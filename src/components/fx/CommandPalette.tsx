@@ -1,14 +1,17 @@
-// CommandPalette — buscador FUZZY tipo terminal (overlay) abierto con Ctrl/Cmd+K.
-// Busca sobre TODA la base de datos (todos los días, no sólo el visible): teclea,
-// navega con ↑/↓, INTRO abre el enlace en una pestaña nueva, ESC aborta. Piel
-// "salmorejo:~$" con caret de bloque; resultados como líneas de shell con el día.
+// CommandPalette — el buscador FUZZY como comando de la shell (overlay, Ctrl/Cmd+K
+// o `/`). La piel es una línea de shell: `:~$ search <query>`. Teclea para
+// previsualizar resultados (Fuse.js sobre TODO el corpus). Al teclear NO hay nada
+// preseleccionado: INTRO vuelca la búsqueda al feed (`search "<query>" | display`).
+// ↑/↓ (o hover) selecciona un resultado; entonces INTRO lo abre — `open <id>`, su
+// ficha (igual que un click). ⇧/Ctrl/Cmd+INTRO fuerza siempre el volcado al feed.
+// ESC aborta.
 //
 // Adaptado de ~/projects/mikoshi-design/src/components/feedback/CommandPalette.tsx
-// (React → Preact): aquí las entradas son enlaces y el ranking es Fuse.js (el
-// mismo motor que el filtro del día), pero sobre el corpus completo.
+// (React → Preact): entradas = enlaces, ranking = Fuse.js (mismo motor del filtro).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { LinkItem } from "../../lib/api";
 import { makeFuse, fuzzySearch } from "../../lib/fuzzy";
+import { promptLabel } from "../../features/shell/osRuntime";
 import { Overlay } from "./Overlay";
 import styles from "./CommandPalette.module.css";
 
@@ -19,19 +22,24 @@ interface CommandPaletteProps {
   onClose: () => void;
   /** Corpus donde buscar: TODOS los enlaces de la BD (no sólo el día visible). */
   links: LinkItem[];
-  /** Abre la FICHA dedicada del enlace elegido (no la web externa): el usuario
-   *  llega a toda la metadata desde la búsqueda. */
+  /** cwd actual (para pintar el prompt de la shell). */
+  cwd: string;
+  /** Click en un resultado → `open <id>` (su ficha). */
   onSelect: (id: string) => void;
+  /** INTRO → `search "<query>" | display` (resultados al feed). */
+  onSearch: (query: string) => void;
 }
 
-export function CommandPalette({ open, onClose, links, onSelect }: CommandPaletteProps) {
+export function CommandPalette({ open, onClose, links, cwd, onSelect, onSearch }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  // -1 = NADA preseleccionado. Sólo ↑/↓ (o hover) seleccionan un resultado; así,
+  // teclear y pulsar INTRO ejecuta la búsqueda al feed en vez de abrir el primero.
+  const [active, setActive] = useState(-1);
 
   useEffect(() => {
     if (open) {
       setQuery("");
-      setActive(0);
+      setActive(-1);
     }
   }, [open]);
 
@@ -43,6 +51,12 @@ export function CommandPalette({ open, onClose, links, onSelect }: CommandPalett
     onSelect(link.id);
   }
 
+  function runSearch() {
+    const q = query.trim();
+    onClose();
+    if (q) onSearch(q);
+  }
+
   function handleKey(e: KeyboardEvent) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -52,25 +66,29 @@ export function CommandPalette({ open, onClose, links, onSelect }: CommandPalett
       setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const target = results[active];
-      if (target) go(target);
+      // INTRO abre el resultado resaltado (igual que un click). Sólo si NO hay
+      // resultados cae a ejecutar la búsqueda cruda. Con modificador (shift/ctrl/
+      // cmd) se fuerza «volcar la búsqueda al feed» (search …|display).
+      const sel = results[active];
+      if ((e.shiftKey || e.ctrlKey || e.metaKey) || !sel) runSearch();
+      else go(sel);
     }
   }
 
   return (
-    <Overlay title="salmorejo shell" open={open} onClose={onClose}>
+    <Overlay title="search" open={open} onClose={onClose}>
       <div class={styles.shellRow}>
         <span class={styles.shellPrompt} aria-hidden="true">
-          salmorejo:~$
+          {promptLabel(cwd)} search
         </span>
         <input
           type="text"
           class={styles.shellInput}
-          placeholder="buscar en todo el archivo…"
+          placeholder="<texto> — INTRO ejecuta search …|display"
           value={query}
           onInput={(e) => {
             setQuery((e.target as HTMLInputElement).value);
-            setActive(0);
+            setActive(-1);
           }}
           onKeyDown={handleKey}
           autoFocus
@@ -81,7 +99,7 @@ export function CommandPalette({ open, onClose, links, onSelect }: CommandPalett
       </div>
       <ul id="palette-list" role="listbox" class={styles.shellList}>
         {results.length === 0 && (
-          <li class={styles.empty}>{`salmorejo: sin señal: ${query || "—"}`}</li>
+          <li class={styles.empty}>{`sin señal: ${query || "—"}`}</li>
         )}
         {results.map((link, i) => (
           <li
@@ -104,7 +122,7 @@ export function CommandPalette({ open, onClose, links, onSelect }: CommandPalett
         ))}
       </ul>
       <p class={styles.shellHint} aria-hidden="true">
-        {"# ↑/↓ navega · INTRO abre la ficha · ESC aborta"}
+        {"# ↑↓ mueve · INTRO → abre · ⇧INTRO → al feed · ESC aborta"}
       </p>
     </Overlay>
   );

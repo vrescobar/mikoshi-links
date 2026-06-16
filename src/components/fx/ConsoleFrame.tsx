@@ -13,6 +13,7 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useReducedMotion } from "../../lib/useReducedMotion";
+import { useShell } from "../../features/shell/MikoshiShell";
 import { NeonSign } from "./NeonSign";
 import styles from "./ConsoleFrame.module.css";
 
@@ -40,6 +41,12 @@ export interface ConsoleFrameProps {
   command?: { label?: string; onTrigger: () => void; ariaLabel?: string };
   /** Línea de estado / REPL inferior — típicamente un <ConsoleStatusBar>. */
   footer?: ComponentChildren;
+  /** Capa que cubre la pantalla DENTRO del tubo (p. ej. el boot). Se oculta
+   *  cuando el tubo está apagado. */
+  overlay?: ComponentChildren;
+  /** Notifica cuando el encendido del tubo cambia (⏻ o la orden crt). La Máquina
+   *  lo usa para arrancar el boot al encender. */
+  onPowerChange?: (on: boolean) => void;
   /** Estira al alto del viewport (menos la banda decoradora). Defecto true. */
   fullscreen?: boolean;
   /** Renderiza la capa CRT scanline / viñeta / glare (defecto true). */
@@ -61,6 +68,8 @@ export function ConsoleFrame({
   meta,
   command,
   footer,
+  overlay,
+  onPowerChange,
   fullscreen = true,
   crt = true,
   powerToggle = true,
@@ -69,6 +78,11 @@ export function ConsoleFrame({
 }: ConsoleFrameProps) {
   const reduced = useReducedMotion();
   const hasHeader = brand != null || brandSub != null || !!meta?.length || !!command;
+
+  // Easter egg: la micro-shell puede "pulsar" el botón de encendido (crt on/off,
+  // soulkiller). Es una orden imperativa por token; el estado `powered` interno
+  // sigue siendo la fuente de verdad, así el botón ⏻ manual no se ve afectado.
+  const { powerCmd } = useShell();
 
   // Estado de encendido del tubo. Al alternar, anima la transición CRT clásica:
   // on = una línea brillante que se expande a imagen; off = la imagen colapsa a
@@ -87,10 +101,15 @@ export function ConsoleFrame({
     // Sólo al montar (turn-on inicial). Los toggles los gestiona el efecto de abajo.
   }, []);
 
+  // Notifica el cambio de encendido (la Máquina arranca el boot al encender).
+  const onPowerChangeRef = useRef(onPowerChange);
+  onPowerChangeRef.current = onPowerChange;
+
   // Transición al alternar el botón de encendido (ignora el montaje vía prev).
   useEffect(() => {
     if (prev.current === powered) return;
     prev.current = powered;
+    onPowerChangeRef.current?.(powered);
     if (reduced) {
       setPhase(powered ? "on" : "off");
       return;
@@ -104,6 +123,14 @@ export function ConsoleFrame({
     const t = setTimeout(() => setPhase("off"), 420);
     return () => clearTimeout(t);
   }, [powered, reduced]);
+
+  // Orden imperativa de la shell: al cambiar el token, "pulsa" el encendido.
+  const lastPowerTok = useRef(0);
+  useEffect(() => {
+    if (!powerCmd || powerCmd.token === lastPowerTok.current) return;
+    lastPowerTok.current = powerCmd.token;
+    setPowered(powerCmd.on);
+  }, [powerCmd]);
 
   const phaseClass =
     phase === "powering-on"
@@ -170,6 +197,9 @@ export function ConsoleFrame({
         <div class={styles.body} ref={bodyRef}>{children}</div>
 
         {footer != null && <div class={styles.footer}>{footer}</div>}
+
+        {/* Capa de pantalla (boot) DENTRO del tubo; oculta con el tubo apagado. */}
+        {overlay != null && phase !== "off" && <div class={styles.overlay}>{overlay}</div>}
 
         {crt && <div class={styles.scan} aria-hidden="true" />}
       </div>

@@ -1,0 +1,86 @@
+/* MiniEditor — editor táctil del artículo (vi/nano/edit). */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mks-space-3);
+  min-width: min(560px, 80vw);
+  max-width: 100%;
+  font-family: var(--mks-font-mono);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--mks-text-2xs);
+  color: var(--mks-text-muted);
+  line-height: 1.5;
+}
+
+.hint kbd {
+  font-family: inherit;
+  color: var(--mks-accent);
+}
+
+.area {
+  width: 100%;
+  min-height: 46vh;
+  resize: vertical;
+  background: var(--mks-bg-overlay);
+  color: var(--mks-text);
+  border: 1px solid var(--mks-accent-line);
+  border-radius: var(--mks-radius-sm);
+  padding: var(--mks-space-3);
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-md);
+  line-height: 1.6;
+  caret-color: var(--mks-accent);
+  outline: none;
+}
+
+.area:focus {
+  border-color: var(--mks-accent);
+  box-shadow: 0 0 0 1px var(--mks-accent-line);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mks-space-3);
+}
+
+.cancel,
+.save {
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-md);
+  padding: var(--mks-space-2) var(--mks-space-4);
+  border-radius: var(--mks-radius-sm);
+  cursor: pointer;
+  border: 1px solid var(--mks-border);
+  background: transparent;
+  color: var(--mks-text);
+}
+
+.cancel:hover {
+  border-color: var(--mks-accent-line);
+}
+
+.save {
+  color: var(--mks-bg);
+  background: var(--mks-accent);
+  border-color: var(--mks-accent);
+  font-weight: 600;
+}
+
+.save:hover {
+  filter: brightness(1.08);
+}
+
+@media (max-width: 640px) {
+  .editor {
+    min-width: 0;
+    width: 100%;
+  }
+  .area {
+    min-height: 40vh;
+  }
+}

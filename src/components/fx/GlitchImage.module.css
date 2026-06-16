@@ -1,0 +1,408 @@
+/* GlitchImage.module.css — portado de ~/projects/mikoshi-design/src/components/fx/GlitchImage.module.css
+   (sin cambios salvo esta cabecera). Tokens --mks-* y verbos global(mks-power-on/
+   mks-caret-blink) ya presentes en theme.tokens.css / fx.css. */
+/* GlitchImage — CRT-framed picture with RGB-split corruption.
+ *
+ * Layer stack inside .stage (bottom → top):
+ *   .img (base) → .ghost ×2 (clipped clones, tinted accent/tertiary)
+ *   → .bars (frame-mode interference) → .scanlines → .flicker → .vignette
+ *   → .sheen → corner brackets
+ *
+ * GLITCH slices are local keyframes (component-level verb, like GlitchText);
+ * the only global verbs referenced are mks-power-on (ignition) and
+ * mks-caret-blink (caption caret). Displacement scales with --gi-shift so
+ * the same keyframes serve all three intensities.
+ *
+ * F11 note: every hover effect here is overlay-only (opacity/clip-path on
+ * absolutely-positioned layers) — the stage never changes size, so grids
+ * of GlitchImages never reflow on pointer. */
+
+.frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mks-space-2);
+  margin: 0; /* reset <figure> */
+  min-width: 0;
+  max-width: 100%;
+}
+
+.stage {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  background: var(--mks-bg);
+  border: 1px solid var(--mks-accent-line);
+  border-radius: var(--mks-radius-sm);
+  box-shadow:
+    0 0 14px -4px var(--mks-accent-glow),
+    inset 0 0 32px -12px var(--mks-accent-soft);
+  /* Tube collapse origin for the power-on verb (runs on .frame). */
+  transform-origin: 50% 50%;
+}
+
+/* ── Intensity dial ────────────────────────────────────────────────── */
+
+.low      { --gi-shift: 1.5px; --gi-ghost: 0.5; }
+.medium   { --gi-shift: 3px;   --gi-ghost: 0.8; }
+.high     { --gi-shift: 5px;   --gi-ghost: 1; }
+
+/* ── Picture ───────────────────────────────────────────────────────── */
+
+.img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cover   { object-fit: cover; }
+.contain { object-fit: contain; }
+
+/* ── RGB ghosts (src mode) ─────────────────────────────────────────── */
+/* Each ghost wraps a clone of the picture (same URL → cache hit, no extra
+ * request) and re-tints the slice via a blend veil — pseudo-elements are
+ * not allowed on <img>, the wrapper span hosts it. */
+
+.ghost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  clip-path: inset(0 0 100% 0);
+}
+
+.ghost::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: color;
+}
+
+.ghostA::after { background: var(--mks-accent); }
+.ghostB::after { background: var(--mks-tertiary); }
+
+/* ── Triggers (same grammar as GlitchText) ─────────────────────────── */
+
+.hover:hover .ghostA,
+.hover:focus-visible .ghostA,
+.always .ghostA {
+  opacity: var(--gi-ghost);
+  animation: gi-slice-a 0.72s steps(2, jump-none) infinite;
+}
+
+.hover:hover .ghostB,
+.hover:focus-visible .ghostB,
+.always .ghostB {
+  opacity: var(--gi-ghost);
+  animation: gi-slice-b 0.54s steps(2, jump-none) infinite;
+}
+
+.hover:hover .img,
+.hover:focus-visible .img,
+.always .img {
+  animation: gi-jitter 0.9s steps(2, jump-none) infinite;
+}
+
+/* Ghost clones must not inherit the base jitter — they have their own. */
+.ghost .img { animation: none; }
+
+.interval .ghostA { animation: gi-burst-a 5.2s steps(2, jump-none) infinite; }
+.interval .ghostB { animation: gi-burst-b 5.2s steps(2, jump-none) infinite; }
+
+/* ── Frame mode (children) — jitter + interference bars ────────────── */
+
+.content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.bars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--mks-accent-soft) 0,
+    var(--mks-accent-soft) 2px,
+    transparent 2px,
+    transparent 9px,
+    var(--mks-tertiary-soft) 9px,
+    var(--mks-tertiary-soft) 10px,
+    transparent 10px,
+    transparent 23px
+  );
+  mix-blend-mode: screen;
+}
+
+.hover:hover .bars,
+.hover:focus-visible .bars,
+.always .bars {
+  opacity: 0.55;
+  animation: gi-bars 0.6s steps(3, jump-none) infinite;
+}
+
+.hover:hover .content,
+.hover:focus-visible .content,
+.always .content {
+  animation: gi-jitter 0.9s steps(2, jump-none) infinite;
+}
+
+.interval .bars { animation: gi-bars-burst 5.2s steps(3, jump-none) infinite; }
+
+/* ── CRT layers (pattern lifted from CRTSurface) ───────────────────── */
+
+.scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--mks-scanlines-stripe) 0,
+    var(--mks-scanlines-stripe) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode: screen;
+}
+
+.flicker {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--mks-bg);
+  opacity: 0;
+  animation: gi-flicker 0.18s steps(2, jump-none) infinite;
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 58%,
+    rgba(0, 0, 0, 0.18) 86%,
+    rgba(0, 0, 0, 0.42) 100%
+  );
+}
+
+/* ── Specular sheen — slow diagonal sweep with a long quiet window ──── */
+
+.sheen {
+  position: absolute;
+  inset: -30% -60%;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 42%,
+    var(--mks-accent-tint) 47%,
+    var(--mks-accent-soft) 50%,
+    var(--mks-accent-tint) 53%,
+    transparent 58%
+  );
+  mix-blend-mode: screen;
+  transform: translateX(-70%);
+  animation: gi-sheen 6.5s var(--mks-ease) infinite;
+}
+
+/* ── Corner brackets — phosphor that draws itself on mount ─────────── */
+
+.bracketTL,
+.bracketBR {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px var(--mks-accent-glow));
+  animation: gi-bracket-in var(--mks-dur-cine) var(--mks-ease-cine) both;
+}
+
+.bracketTL {
+  top: 3px;
+  left: 3px;
+  border-top: 1px solid var(--mks-accent);
+  border-left: 1px solid var(--mks-accent);
+}
+
+.bracketBR {
+  right: 3px;
+  bottom: 3px;
+  border-right: 1px solid var(--mks-accent);
+  border-bottom: 1px solid var(--mks-accent);
+  animation-delay: 90ms;
+}
+
+/* ── Ignition ──────────────────────────────────────────────────────── */
+
+.powerOn {
+  animation: global(mks-power-on) var(--mks-dur-cine-fast) var(--mks-ease-cine) both;
+}
+
+/* ── Signal lost ───────────────────────────────────────────────────── */
+
+.lost {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mks-space-2);
+  min-height: 120px;
+  height: 100%;
+  padding: var(--mks-space-4);
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      var(--mks-danger-mute-soft) 0,
+      var(--mks-danger-mute-soft) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    var(--mks-frame-bg-danger);
+}
+
+.lostText {
+  font-size: var(--mks-text-md);
+  font-weight: 600;
+  letter-spacing: var(--mks-tracking-hud);
+  color: var(--mks-danger);
+  text-shadow: 0 0 8px var(--mks-danger-glow);
+}
+
+.lostSub {
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  color: var(--mks-text-muted);
+}
+
+/* ── Caption — terminal readout ────────────────────────────────────── */
+
+.caption {
+  font-family: var(--mks-font-mono);
+  font-size: var(--mks-text-2xs);
+  letter-spacing: var(--mks-tracking-hud);
+  color: var(--mks-text-muted);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.caption::after {
+  content: "▍";
+  margin-left: var(--mks-space-1);
+  color: var(--mks-accent);
+  animation: global(mks-caret-blink) 1.1s step-end infinite;
+}
+
+/* ── Local keyframes (GLITCH is a component-level verb) ────────────── */
+
+@keyframes gi-slice-a {
+  0%   { clip-path: inset(12% 0 61% 0); transform: translate(calc(var(--gi-shift) * -1), -1px); }
+  20%  { clip-path: inset(44% 0 30% 0); transform: translate(var(--gi-shift), 1px); }
+  40%  { clip-path: inset(80% 0 4% 0);  transform: translate(calc(var(--gi-shift) * -0.6), 0); }
+  60%  { clip-path: inset(2% 0 88% 0);  transform: translate(calc(var(--gi-shift) * 0.6), 1px); }
+  80%  { clip-path: inset(58% 0 20% 0); transform: translate(calc(var(--gi-shift) * -1), 0); }
+  100% { clip-path: inset(30% 0 52% 0); transform: translate(var(--gi-shift), -1px); }
+}
+
+@keyframes gi-slice-b {
+  0%   { clip-path: inset(70% 0 8% 0);  transform: translate(var(--gi-shift), 1px); }
+  25%  { clip-path: inset(6% 0 76% 0);  transform: translate(calc(var(--gi-shift) * -1), 0); }
+  50%  { clip-path: inset(38% 0 42% 0); transform: translate(calc(var(--gi-shift) * 0.6), -1px); }
+  75%  { clip-path: inset(86% 0 2% 0);  transform: translate(calc(var(--gi-shift) * -0.6), 1px); }
+  100% { clip-path: inset(16% 0 64% 0); transform: translate(var(--gi-shift), 0); }
+}
+
+@keyframes gi-jitter {
+  0%, 88%, 100% { transform: translate(0, 0); }
+  90% { transform: translate(1px, 0); }
+  94% { transform: translate(-1px, 0); }
+}
+
+@keyframes gi-burst-a {
+  0%, 83.9%, 96.1%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); transform: none; }
+  84% { opacity: var(--gi-ghost); clip-path: inset(12% 0 61% 0); transform: translate(calc(var(--gi-shift) * -1), -1px); }
+  88% { opacity: var(--gi-ghost); clip-path: inset(64% 0 12% 0); transform: translate(var(--gi-shift), 1px); }
+  92% { opacity: var(--gi-ghost); clip-path: inset(30% 0 48% 0); transform: translate(calc(var(--gi-shift) * -0.6), 0); }
+  96% { opacity: var(--gi-ghost); clip-path: inset(78% 0 6% 0);  transform: translate(calc(var(--gi-shift) * 0.6), 1px); }
+}
+
+@keyframes gi-burst-b {
+  0%, 83.9%, 96.1%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); transform: none; }
+  84% { opacity: var(--gi-ghost); clip-path: inset(70% 0 8% 0);  transform: translate(var(--gi-shift), 1px); }
+  89% { opacity: var(--gi-ghost); clip-path: inset(8% 0 74% 0);  transform: translate(calc(var(--gi-shift) * -1), 0); }
+  93% { opacity: var(--gi-ghost); clip-path: inset(46% 0 34% 0); transform: translate(calc(var(--gi-shift) * 0.6), -1px); }
+  96% { opacity: var(--gi-ghost); clip-path: inset(20% 0 60% 0); transform: translate(calc(var(--gi-shift) * -0.6), 0); }
+}
+
+@keyframes gi-bars {
+  0%   { clip-path: inset(8% 0 64% 0); }
+  33%  { clip-path: inset(52% 0 22% 0); }
+  66%  { clip-path: inset(76% 0 4% 0); }
+  100% { clip-path: inset(20% 0 48% 0); }
+}
+
+@keyframes gi-bars-burst {
+  0%, 83.9%, 96.1%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); }
+  84% { opacity: 0.55; clip-path: inset(8% 0 64% 0); }
+  89% { opacity: 0.55; clip-path: inset(52% 0 22% 0); }
+  96% { opacity: 0.55; clip-path: inset(76% 0 4% 0); }
+}
+
+@keyframes gi-flicker {
+  0%   { opacity: 0; }
+  100% { opacity: 0.028; }
+}
+
+@keyframes gi-sheen {
+  0%, 52%  { transform: translateX(-70%); }
+  86%, 100% { transform: translateX(70%); }
+}
+
+@keyframes gi-bracket-in {
+  0%   { opacity: 0; width: 0; height: 0; }
+  40%  { opacity: 1; width: 12px; height: 0; }
+  100% { opacity: 1; width: 12px; height: 12px; }
+}
+
+/* ── Reduced motion — settle every hidden resting state ────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost,
+  .bars {
+    animation: none;
+    opacity: 0;
+  }
+
+  .img,
+  .content {
+    animation: none;
+  }
+
+  .flicker,
+  .sheen {
+    animation: none;
+    opacity: 0;
+  }
+
+  .powerOn {
+    animation: none;
+  }
+
+  .bracketTL,
+  .bracketBR {
+    animation: none;
+    opacity: 1;
+    width: 12px;
+    height: 12px;
+  }
+
+  .caption::after {
+    animation: none;
+  }
+}
