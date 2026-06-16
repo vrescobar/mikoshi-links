@@ -52,9 +52,11 @@ export function resolvePath(cwd: string, arg: string): string {
 }
 
 const MOTD = [
-  "  Netfeed Salmorejo Perfecto — nodo independiente.",
-  "  Sin cuentas. Sin cookies. Sin telemetría. Sólo enlaces.",
-  '  "La información quiere ser fría."',
+  "Netfeed Salmorejo Perfecto — nodo de mikoshi independiente.",
+  "Sin cuentas. Sin cookies. Sin telemetría. Sólo enlaces.",
+  '"La información quiere ser fría e independiente."',
+  "",
+  "Víctor R. Escobar – vrescobar.com",
 ].join("\n");
 
 const SALMOREJO_CONF = [
