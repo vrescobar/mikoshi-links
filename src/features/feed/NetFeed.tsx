@@ -104,7 +104,7 @@ function fmtTs(iso: string): string {
 
 /** Carga un fragmento (foto cifrada) y lo pinta en un GlitchImage. Mientras
  *  descifra muestra un marco "descifrando"; si falla, SIGNAL LOST. El `key` del
- *  padre re-monta esto por foto → el glitch="random" se re-tira en cada display. */
+ *  padre re-monta esto por foto → el glitch="random-feed" se re-tira en cada display. */
 function ImageStage({ fragmentId, name }: { fragmentId: string; name: string }) {
   const [state, setState] = useState<{ src?: string; error?: boolean }>({});
   useEffect(() => {
@@ -137,7 +137,7 @@ function ImageStage({ fragmentId, name }: { fragmentId: string; name: string }) 
     <GlitchImage
       src={state.src}
       alt={name}
-      glitch="random"
+      glitch="random-feed"
       fit="contain"
       aspectRatio="3 / 4"
       caption={`// ${name}`}
