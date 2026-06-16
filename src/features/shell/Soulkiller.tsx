@@ -87,20 +87,37 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
         <div class={styles.body}>
           <header class={styles.header}>
             <div class={styles.icon} aria-hidden="true">
-              <SkullIcon size={52} />
+              <SkullIcon size={44} />
             </div>
             <div class={styles.headerText}>
-              <p class={styles.kicker}>Acción destructiva</p>
+              <p class={styles.kicker}>arasaka secure // neural extraction daemon · v2.0.77</p>
               <h2 id="soul-confirm-title" class={styles.title}>
-                ¿Lanzar SOULKILLER?
+                soulkiller
               </h2>
-              <p id="soul-confirm-desc" class={styles.description}>
-                Vas a iniciar un <strong>backup de tu conciencia</strong> mediante el software
-                SOULKILLER. <strong>No habrá marcha atrás</strong> y puede causar daños
-                irreversibles en el constructo. ¿Seguro que quieres continuar?
-              </p>
             </div>
           </header>
+          {/* Cuerpo en clave terminal: transcript de una shell, no prosa de
+              producto. El guiño de Johnny va en inglés, como susurro del sistema. */}
+          <pre id="soul-confirm-desc" class={styles.term}>
+            <span class={styles.prompt}>$ soulkiller --target=$USER --dest=mikoshi</span>
+            {"\n\n"}
+            <span class={styles.warn}>
+              {"  "}WARN{"  "}lee y DESTRUYE el original. el engrama se copia; tú no vuelves.
+            </span>
+            {"\n"}
+            <span class={styles.warn}>
+              {"  "}WARN{"  "}proceso irreversible — el constructo puede corromperse.
+            </span>
+            {"\n\n"}
+            <span class={styles.wink}>{"  "}// "wake the fuck up, samurai." — J. Silverhand</span>
+            {"\n\n"}
+            <span class={styles.ask}>
+              {"  "}?{"  "}¿ejecutar extracción de conciencia? [y/N]{" "}
+              <span class={styles.cursor} aria-hidden="true">
+                █
+              </span>
+            </span>
+          </pre>
           <footer class={styles.actions}>
             <button
               ref={cancelRef}
@@ -112,7 +129,7 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
                 onCancel();
               }}
             >
-              Abortar
+              [ N · abortar ]
             </button>
             <button
               type="button"
@@ -123,7 +140,7 @@ export function SoulConfirm({ open, onConfirm, onCancel }: SoulConfirmProps) {
                 onConfirm();
               }}
             >
-              Ejecutar soulkiller
+              [ y · flatline ]
             </button>
           </footer>
         </div>
