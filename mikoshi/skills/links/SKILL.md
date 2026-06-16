@@ -70,9 +70,9 @@ metadata:
         risk: external-write
     secrets:
       required:
-        - MIKOSHI_LINKS_ADMIN_KEY
+        - mikoshi_links_admin_key
       optional:
-        - MIKOSHI_LINKS_API_URL
+        - mikoshi_links_api_url
     runner:
       type: subprocess
       command: bun
