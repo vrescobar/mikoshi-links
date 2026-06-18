@@ -107,6 +107,21 @@ describe("POST /api/admin/links", () => {
     expect(res.status).toBe(413);
   });
 
+  it("rechaza fechas imposibles con 400 (mes/día fuera de rango)", async () => {
+    const { app, auth } = adminApp();
+    for (const day of ["2026-13-01", "2026-02-30", "2026-00-10", "2026-04-31"]) {
+      const res = await post(app, "/api/admin/links", auth, { title: "x", url: "https://a.test/d", day });
+      expect(res.status).toBe(400);
+    }
+    // ...pero un 29-feb bisiesto SÍ es válido.
+    const leap = await post(app, "/api/admin/links", auth, {
+      title: "ok",
+      url: "https://a.test/leap",
+      day: "2024-02-29",
+    });
+    expect(leap.status).toBe(201);
+  });
+
   it("acepta un day explícito", async () => {
     const { app, auth } = adminApp();
     const res = await post(app, "/api/admin/links", auth, {

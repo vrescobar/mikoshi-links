@@ -14,7 +14,8 @@
     "start": "bun server/index.ts",
     "test": "bun test ./server ./mikoshi ./src/features/shell ./src/lib",
     "test:e2e": "bun test ./server/tests/e2e-security.test.ts",
-    "test:e2e:local": "bash scripts/e2e-local.sh"
+    "test:e2e:local": "bash scripts/e2e-local.sh",
+    "audit": "bun audit"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.4.3",

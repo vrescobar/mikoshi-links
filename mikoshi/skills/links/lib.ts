@@ -41,6 +41,13 @@ async function adminFetch(
   init: RequestInit,
 ): Promise<Response> {
   const base = (env.MIKOSHI_LINKS_API_URL ?? "http://127.0.0.1:7100").replace(/\/$/, "");
+  // F5 (defensa en profundidad): la base URL llega del SecretStore de mikoshi y la
+  // ruta es un literal de este fichero — nunca la fija el LLM. Aun así exigimos
+  // http(s) para que un valor manipulado no convierta el cliente en un vector
+  // (file:, data:…). Junto a redirect:"manual" acota el egress a la API declarada.
+  if (!/^https?:\/\//i.test(base)) {
+    throw new Error("MIKOSHI_LINKS_API_URL debe ser una URL http(s)");
+  }
   return fetch(`${base}${path}`, {
     ...init,
     // F5: NO seguir redirecciones. La API admin nunca redirige; si el host está

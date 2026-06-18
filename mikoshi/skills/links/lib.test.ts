@@ -50,6 +50,16 @@ describe("runLinks — guards", () => {
     const res = await runLinks({ tool: "nope", input: {} }, ENV);
     expect(res.status).toBe("failed");
   });
+
+  it("rechaza una base URL no http(s) sin hacer fetch (F5)", async () => {
+    const { calls } = mockFetch({ tags: [] }, 200);
+    for (const url of ["file:///etc/passwd", "data:text/plain,x", "gopher://x"]) {
+      const res = await runLinks({ tool: "list_tags", input: {} }, { ...ENV, MIKOSHI_LINKS_API_URL: url });
+      expect(res.status).toBe("failed");
+      if (res.status === "failed") expect(res.error).toContain("http");
+    }
+    expect(calls).toHaveLength(0); // nunca se llegó a fetch
+  });
 });
 
 describe("list_tags", () => {

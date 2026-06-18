@@ -198,6 +198,10 @@ bun run test:e2e:local
 El lado mikoshi tiene además un test de contrato (`mikoshi/skills/links/lib.test.ts`) que asegura
 que el `POST` sólo lleva `{title,url,day,summary,tags}` — ni thumbnails, ni `og_json`, ni secretos.
 
+**Dependencias (supply-chain).** Antes de cada deploy, `bun run audit` (`bun audit`) revisa las
+deps contra avisos conocidos. Conviene cablearlo en CI cuando lo haya; hoy es un paso manual del
+runbook.
+
 ## Operación (en el host)
 ```bash
 systemctl --user status   mikoshi-links     # estado

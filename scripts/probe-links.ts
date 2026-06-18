@@ -40,7 +40,10 @@ async function call(tool: string, input: Record<string, unknown>): Promise<Runne
     stdin: new TextEncoder().encode(JSON.stringify({ tool, input })),
     stdout: "pipe",
     stderr: "inherit",
-    env: { ...process.env, MIKOSHI_LINKS_ADMIN_KEY: adminKey, MIKOSHI_LINKS_API_URL: apiUrl },
+    // Env MÍNIMO a propósito: espeja el `extendEnv:false` del runner de producción
+    // (mikoshi inyecta sólo PATH + secretos declarados). Así el probe no enmascara
+    // una fuga si el runner se refactorizara y heredara process.env por error.
+    env: { PATH: process.env.PATH ?? "", MIKOSHI_LINKS_ADMIN_KEY: adminKey, MIKOSHI_LINKS_API_URL: apiUrl },
   });
   const out = await new Response(proc.stdout).text();
   await proc.exited;

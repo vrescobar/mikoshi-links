@@ -7,8 +7,17 @@ const hexColor = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, "color debe ser hex '#rrggbb'");
 
-/** Día 'YYYY-MM-DD'. */
-const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "day debe ser 'YYYY-MM-DD'");
+/** Día 'YYYY-MM-DD'. El regex sólo valida la FORMA; el refine rechaza fechas
+ *  imposibles ('2026-13-40', '2026-02-30') comprobando que el round-trip por Date
+ *  conserva año/mes/día — si no, el mes/día desbordó. */
+const ymd = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "day debe ser 'YYYY-MM-DD'")
+  .refine((s) => {
+    const [y, m, d] = s.split("-").map(Number) as [number, number, number];
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }, "day no es una fecha válida del calendario");
 
 /** URL http(s). `z.url()` acepta cualquier esquema parseable (javascript:, data:,
  *  file:…); la SPA renderiza `url` como href y la pasa a window.open, así que

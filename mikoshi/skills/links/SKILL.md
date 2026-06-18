@@ -123,7 +123,11 @@ contexto del LLM de mikoshi. Por eso `lib.ts` trata todo cuerpo como dato no
 fiable: coerciona a string, **quita caracteres de control** (saltos de línea con
 los que se finge un turno «SYSTEM:»), **recorta longitudes** por campo y **acota
 el nº de elementos**; `describeError` no devuelve `issues` crudos; `adminFetch`
-usa `redirect: "manual"` (un host comprometido no puede redirigir el subproceso).
+usa `redirect: "manual"` (un host comprometido no puede redirigir el subproceso) y
+exige que la base URL sea **http(s)** (un `MIKOSHI_LINKS_API_URL` manipulado no
+puede convertir el cliente en un vector `file:`/`data:`). El test `boundary.test.ts`
+del skill verifica además, por análisis estático, que el único egress es ese fetch
+a la API declarada (sin hosts extraños, sin subprocesos, sin tocar el filesystem).
 
 > **Follow-up del lado mikoshi (fuera de este repo):** envolver el
 > `function_call_output` de este skill en el sobre `untrusted="true"` que mikoshi
