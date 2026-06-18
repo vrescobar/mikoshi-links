@@ -43,6 +43,8 @@ export interface ConsoleProps {
   authPrompt?: string | null;
   /** Entrega el intento de contraseña (siempre falla). */
   submitAuth?(value: string): void;
+  /** Autocompletado TAB: del input actual devuelve el nuevo (igual si no avanza). */
+  complete?(input: string): string;
 }
 
 export function Console({
@@ -57,6 +59,7 @@ export function Console({
   inputRef,
   authPrompt,
   submitAuth,
+  complete,
 }: ConsoleProps) {
   // En modo password (sudo/su) el prompt vivo es el del desafío y la entrada se
   // enmascara; al ENTER se entrega al validador (no a la shell) y siempre falla.
@@ -115,6 +118,15 @@ export function Console({
     if (e.key === "Enter") {
       e.preventDefault();
       submit();
+    } else if (e.key === "Tab") {
+      // Autocompletar (estilo bash). En modo password no completa (ni pierde foco).
+      e.preventDefault();
+      if (authMode || !complete) return;
+      const next = complete(input);
+      if (next !== input) {
+        setInput(next);
+        setHistIdx(-1);
+      }
     } else if (authMode) {
       // Durante el desafío de contraseña no hay navegación por historial.
       return;
@@ -151,7 +163,7 @@ export function Console({
       break;
     }
   }
-  const helpText = "help · article-index | filter --tag … | display";
+  const helpText = "help · ⇥ autocompleta · article-index | filter --tag … | display";
   // Texto que "asoma" en la barra plegada: el último comando (o la ayuda si aún
   // no se ha tecleado nada). Sólo cuando NO está desplegada ni en modo password.
   const peekText = !expanded && !authMode ? (lastCmd?.text ?? null) : null;

@@ -912,6 +912,17 @@
   transform: translateY(-1px);
 }
 
+/* Anuncio discreto del RSS en el readout de cabecera (chip "rss ⤓ feed"). */
+.rssLink {
+  color: var(--mks-accent);
+  text-decoration: none;
+  cursor: pointer;
+  transition: text-shadow var(--mks-dur-fast) var(--mks-ease);
+}
+.rssLink:hover {
+  text-shadow: 0 0 6px var(--mks-accent-glow);
+}
+
 .dossierSection {
   display: flex;
   flex-direction: column;

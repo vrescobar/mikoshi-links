@@ -594,6 +594,27 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    name: "rss",
+    aliases: ["feed"],
+    summary: "imprime la URL del feed RSS (rss --open lo abre · rss | xclip copia)",
+    help: [
+      "El feed vive en /feed.xml (los enlaces más recientes, RSS 2.0).",
+      "  rss          imprime la URL del feed",
+      "  rss --open   lo abre en otra pestaña",
+      "  rss | xclip  copia la URL al portapapeles",
+    ],
+    run: (args, _stdin, ctx) => {
+      const { flags } = parseArgs(args, ["open"]);
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const url = `${origin}/feed.xml`;
+      if (flags.open) {
+        ctx.fx.openExternal(url);
+        return { kind: "text", lines: [`rss: abriendo ${url}`] };
+      }
+      return { kind: "text", lines: [url] };
+    },
+  },
+  {
     name: "rm",
     summary: "borra un artículo de ESTA sesión (en memoria; F5 lo restaura)",
     run: (args, _stdin, ctx) => {

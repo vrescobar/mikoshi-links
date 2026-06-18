@@ -11,7 +11,8 @@ import { readUrlState, writeUrlState, displayQuery } from "../../lib/urlState";
 import type { AuthChallenge, CmdCtx, ConsoleLine, EditTarget, HostEffects, Session, ViewIntent, Vfs } from "./types";
 import { COMMANDS } from "./commands";
 import { runPipeline } from "./kernel";
-import { createVfs } from "./vfs";
+import { createVfs, resolvePath } from "./vfs";
+import { complete as completeInput } from "./complete";
 
 const PAGE_SIZE = 10;
 
@@ -32,6 +33,9 @@ export interface OsRuntime {
   /** Entrega un intento de contraseña al desafío activo (siempre falla). */
   submitAuth(value: string): void;
   clearConsole(): void;
+  /** Autocompletado TAB: dado el input, devuelve el nuevo valor (igual si no hay
+   *  avance) e imprime en la consola los candidatos cuando es ambiguo. */
+  complete(input: string): string;
   /** Directorio de trabajo actual (alimenta el prompt). */
   cwd: string;
   /** Contenido a editar (markdown del artículo o texto del fichero), o null. */
@@ -208,6 +212,31 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
 
   const clearConsole = useCallback(() => setConsoleLines([]), []);
 
+  // Autocompletado TAB. Pasa al motor puro (complete.ts) un entorno cableado al
+  // VFS en RAM y al registro de órdenes. Si hay varios candidatos sin avance, los
+  // imprime en la consola (como un TTY); devuelve el nuevo valor del input.
+  const complete = useCallback((input: string): string => {
+    const vfs = vfsRef.current;
+    if (!vfs) return input;
+    const names = new Set<string>();
+    for (const c of COMMANDS) {
+      names.add(c.name);
+      c.aliases?.forEach((a) => names.add(a));
+    }
+    const res = completeInput(input, {
+      commandNames: [...names],
+      cwd: sessionRef.current.cwd,
+      home: HOME,
+      stat: (p) => vfs.stat(p)?.type ?? null,
+      list: (p) => vfs.list(p),
+      resolve: resolvePath,
+    });
+    if (res.options.length > 1) {
+      setConsoleLines((l) => [...l, { kind: "sys" as const, text: res.options.join("  ") }]);
+    }
+    return res.value;
+  }, []);
+
   const readDoc = useCallback((target: EditTarget): string | null => {
     const vfs = vfsRef.current;
     if (!vfs) return null;
@@ -302,6 +331,7 @@ export function useOsRuntime(fx: HostEffects): OsRuntime {
     authPrompt,
     submitAuth,
     clearConsole,
+    complete,
     cwd,
     readDoc,
     saveDoc,

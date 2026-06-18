@@ -122,6 +122,8 @@ export interface ShellState {
   /** Entrega un intento de contraseña al desafío activo (siempre falla). */
   submitAuth(value: string): void;
   clearConsole(): void;
+  /** Autocompletado TAB de la consola (devuelve el nuevo input; imprime candidatos). */
+  complete(input: string): string;
   /** Directorio de trabajo actual (para el prompt). */
   cwd: string;
   osReady: boolean;
@@ -142,6 +144,7 @@ const NOOP: ShellState = {
   authPrompt: null,
   submitAuth: () => {},
   clearConsole: () => {},
+  complete: (input) => input,
   cwd: "/home/johnny",
   osReady: false,
   osError: null,
@@ -252,6 +255,7 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       authPrompt: os.authPrompt,
       submitAuth: os.submitAuth,
       clearConsole: os.clearConsole,
+      complete: os.complete,
       cwd: os.cwd,
       osReady: os.ready,
       osError: os.error,

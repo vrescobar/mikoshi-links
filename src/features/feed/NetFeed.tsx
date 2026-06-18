@@ -148,7 +148,7 @@ function ImageStage({ fragmentId, name }: { fragmentId: string; name: string }) 
 export function NetFeed() {
   const reduced = useReducedMotion();
   // El OS es la fuente de verdad: la vista, la consola y el corpus salen de aquí.
-  const { dispatch, viewIntent, consoleLines, clearConsole, cwd, scopeOverride, corpus, tags, osReady, osError, rev, bootReplay, authPrompt, submitAuth } =
+  const { dispatch, viewIntent, consoleLines, clearConsole, complete, cwd, scopeOverride, corpus, tags, osReady, osError, rev, bootReplay, authPrompt, submitAuth } =
     useShell();
 
   // Estado puramente local de la GUI (no afecta a la shell).
@@ -386,6 +386,7 @@ export function NetFeed() {
       inputRef={consoleInputRef}
       authPrompt={authPrompt}
       submitAuth={submitAuth}
+      complete={complete}
     />
   );
 
@@ -461,6 +462,24 @@ export function NetFeed() {
                   : [
                       { key: "pág", value: `${safePage + 1}/${pageCount}` },
                       { key: "señales", value: indexLinks.length, optional: true },
+                      {
+                        key: "rss",
+                        // Anuncio discreto del feed: un enlace real a /feed.xml (lo
+                        // detectan los lectores; right-click/arrastrar funciona). Se
+                        // oculta primero en pantallas estrechas (optional).
+                        value: (
+                          <a
+                            class={styles.rssLink}
+                            href="/feed.xml"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Suscríbete al feed RSS"
+                          >
+                            ⤓ feed
+                          </a>
+                        ),
+                        optional: true,
+                      },
                     ]
         }
         command={{
