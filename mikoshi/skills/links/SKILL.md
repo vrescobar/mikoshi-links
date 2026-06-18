@@ -84,8 +84,8 @@ metadata:
       network: restricted-egress
       # Egress permitido. Declarativo (mikoshi no lo fuerza hoy), pero refleja
       # los destinos legítimos: localhost para dev, y el despliegue de producción
-      # (links.example.com) cuando MIKOSHI_LINKS_API_URL apunta ahí.
-      # La URL efectiva la fija el secreto system `mikoshi_links_api_url`.
+      # cuando MIKOSHI_LINKS_API_URL apunta ahí (sustituye links.example.com por
+      # tu dominio real). La URL efectiva la fija el secreto `mikoshi_links_api_url`.
       allowedHosts:
         - 127.0.0.1:7100
         - localhost:7100

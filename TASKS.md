@@ -74,12 +74,10 @@ Leyenda: 🟢 listo · 🟡 stub/parcial · ⚪ pendiente.
 - [ ] `bun scripts/deploy.ts --only links --dry-run` y luego real.
 - [ ] Healthcheck verde (`/api/health`) + extensión registrada en mikoshi.
 
-> **Despliegue remoto independiente (host prestado `links.example.com`)**: hecho
-> aparte del flujo mikoshi-stack, como **un solo proceso Bun bajo `systemd --user`** tras Nginx
-> Proxy Manager. Runbook repetible en [`DEPLOYMENT.md`](DEPLOYMENT.md); handoff de los pasos
-> root en [`deploy/HANDOFF-luis.md`](deploy/HANDOFF-luis.md). Estado: app desplegada y
-> verificada en el host; pendientes los pasos de `luis` (DNS/NPM/linger) y la instalación de la
-> extensión en mikoshi (esta épica G) para el end-to-end.
+> **Despliegue remoto independiente**: alternativa al flujo mikoshi-stack, como **un solo
+> proceso Bun bajo `systemd --user`** tras un reverse proxy. Runbook repetible en
+> [`DEPLOYMENT.md`](DEPLOYMENT.md), incluyendo los pasos con privilegios (DNS/proxy/linger,
+> Parte B) y el wiring de la extensión en mikoshi (Parte C / esta épica G) para el end-to-end.
 
 ---
 

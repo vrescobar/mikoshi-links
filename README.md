@@ -42,8 +42,8 @@ interfaz de escucha (default `0.0.0.0`; en prod, una privada tras el proxy).
 
 Un único proceso Bun sirve `dist/` + API tras un reverse proxy (TLS en el proxy).
 Despliegue **repetible** y operación en **[`DEPLOYMENT.md`](DEPLOYMENT.md)**; el
-re-despliegue es `scripts/deploy-remote.sh <user@host>`. Pasos con privilegios
-(DNS, proxy, linger) en [`deploy/HANDOFF-luis.md`](deploy/HANDOFF-luis.md).
+re-despliegue es `scripts/deploy-remote.sh <user@host>`. Los pasos con privilegios
+(DNS, proxy, linger) están documentados en [`DEPLOYMENT.md`](DEPLOYMENT.md), Parte B.
 
 ## Arquitectura (resumen)
 

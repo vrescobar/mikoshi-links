@@ -5,12 +5,18 @@
 # durante el bootstrap (ver DEPLOYMENT.md, Parte A.0) y se conserva entre
 # despliegues. Transporte autocontenido vía tar-over-ssh (sin rsync).
 #
+# El destino (user@host) se pasa como argumento o por la env MIKOSHI_LINKS_REMOTE
+# (p.ej. en un `.env` local, gitignored). No hay default: hay que indicarlo.
+#
 # Uso:
-#   scripts/deploy-remote.sh [user@host]
-#   MIKOSHI_LINKS_REMOTE=victor@1.2.3.4 scripts/deploy-remote.sh
+#   scripts/deploy-remote.sh user@host.example
+#   MIKOSHI_LINKS_REMOTE=user@host.example scripts/deploy-remote.sh
 set -euo pipefail
 
-REMOTE="${1:-${MIKOSHI_LINKS_REMOTE:-victor@REDACTED}}"
+# Carga MIKOSHI_LINKS_REMOTE (y otras vars de deploy) desde un .env local si existe.
+if [[ -f .env ]]; then set -a; . ./.env; set +a; fi
+
+REMOTE="${1:-${MIKOSHI_LINKS_REMOTE:?Falta el destino: pásalo como arg (user@host) o en MIKOSHI_LINKS_REMOTE}}"
 APP_DIR="${MIKOSHI_LINKS_APP_DIR:-mikoshi-links}"
 
 echo "▶ Desplegando a ${REMOTE}:~/${APP_DIR}"

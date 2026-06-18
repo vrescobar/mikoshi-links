@@ -63,9 +63,10 @@ cámbialo en los cuatro sitios.
 
 Producción = **un solo proceso Bun** sirviendo `dist/` + API tras un reverse
 proxy (TLS en el proxy), bajo `systemd --user`. Procedimiento **repetible** y
-operación en **[`DEPLOYMENT.md`](DEPLOYMENT.md)**; el handoff de los pasos con
-privilegios (DNS/proxy/linger) en [`deploy/HANDOFF-luis.md`](deploy/HANDOFF-luis.md).
-Despliegue de referencia: `https://links.example.com`. Re-deploy con
+operación en **[`DEPLOYMENT.md`](DEPLOYMENT.md)**; los pasos con privilegios
+(DNS/proxy/linger) están en [`DEPLOYMENT.md`](DEPLOYMENT.md), Parte B. El destino
+(`user@host`) y la URL pública viven en un `.env` local (gitignored); ver
+`.env.example`. Re-deploy con
 `scripts/deploy-remote.sh <user@host>`. La admin key **nunca** se commitea (vive
 en el `.env` del host y en el SecretStore de mikoshi). Para apuntar mikoshi a
 este despliegue, el skill usa el secreto system `mikoshi_links_api_url` (ver

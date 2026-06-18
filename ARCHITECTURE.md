@@ -99,7 +99,7 @@ Bearer incorrecto → `401`.
   key **timing-safe** (`safeEqual`) y **rate-limit** por IP (20/min) montado antes
   del guard (frena la fuerza bruta). Sigue siendo alcanzable por internet (mikoshi
   escribe desde el Jetson); defensa en profundidad opcional = allowlist de IP en el
-  proxy (ver `deploy/HANDOFF-luis.md`).
+  proxy (ver `DEPLOYMENT.md`, Parte B).
 - **Sólo texto/metadatos**: los endpoints públicos exponen exactamente los campos de
   `LinkWithTags`/`Tag`; **`url_canon` (de-dup interno) nunca se serializa**, ni
   thumbnails/binarios (no existen aquí — ver nota del modelo de datos arriba).

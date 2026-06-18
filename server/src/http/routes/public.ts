@@ -58,7 +58,11 @@ export function registerPublicRoutes(app: Hono, db: Db): void {
   // Feed RSS 2.0 (los FEED_LIMIT enlaces más recientes). El origen público se
   // deduce de las cabeceras del proxy.
   app.get("/feed.xml", (c) => {
-    const host = c.req.header("x-forwarded-host") ?? c.req.header("host") ?? "links.example.com";
+    const host =
+      c.req.header("x-forwarded-host") ??
+      c.req.header("host") ??
+      process.env.PUBLIC_BASE_URL?.replace(/^https?:\/\//, "") ??
+      "localhost:7100";
     const proto = c.req.header("x-forwarded-proto") ?? "https";
     const base = `${proto}://${host}`;
     const links = listAllLinks(db).slice(0, FEED_LIMIT);
