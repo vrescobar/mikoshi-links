@@ -10,6 +10,16 @@ const hexColor = z
 /** Día 'YYYY-MM-DD'. */
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "day debe ser 'YYYY-MM-DD'");
 
+/** URL http(s). `z.url()` acepta cualquier esquema parseable (javascript:, data:,
+ *  file:…); la SPA renderiza `url` como href y la pasa a window.open, así que
+ *  restringimos a http(s) en el borde — defensa contra esquemas activos aunque la
+ *  escritura sólo la haga mikoshi. */
+const httpUrl = z
+  .string()
+  .url()
+  .max(2000)
+  .refine((u) => /^https?:\/\//i.test(u), "url debe empezar por http:// o https://");
+
 /** Glifo corto opcional (estilo NetFeed). */
 const glyph = z.string().min(1).max(8);
 
@@ -30,7 +40,7 @@ export const createTagSchema = z.object({
 /** POST /api/admin/links */
 export const createLinkSchema = z.object({
   title: z.string().trim().min(1).max(300),
-  url: z.string().url().max(2000),
+  url: httpUrl,
   day: ymd.optional(),
   summary: z.string().max(2000).nullish(),
   sortRank: z.number().int().optional(),
@@ -41,7 +51,7 @@ export const createLinkSchema = z.object({
 export const updateLinkSchema = z
   .object({
     title: z.string().trim().min(1).max(300),
-    url: z.string().url().max(2000),
+    url: httpUrl,
     day: ymd,
     summary: z.string().max(2000).nullable(),
     sortRank: z.number().int(),

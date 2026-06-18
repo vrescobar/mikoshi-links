@@ -59,6 +59,21 @@ export function createApp(opts: AppOptions): Hono {
   // API pública de lectura (feed por día, tags). Sin auth: es contenido público.
   registerPublicRoutes(app, opts.db);
 
+  // Cap de tamaño de cuerpo para la escritura admin: los payloads son JSON pequeño
+  // (un enlace + tags). Rechaza por Content-Length antes de parsear, como primera
+  // línea anti-DoS (los caps por campo de Zod son la segunda).
+  const MAX_ADMIN_BODY = 64 * 1024;
+  app.use("/api/admin/*", async (c, next) => {
+    const m = c.req.method;
+    if (m === "POST" || m === "PATCH" || m === "PUT") {
+      const len = Number.parseInt(c.req.header("content-length") ?? "0", 10);
+      if (Number.isFinite(len) && len > MAX_ADMIN_BODY) {
+        return c.json({ error: "payload too large" }, 413);
+      }
+    }
+    return next();
+  });
+
   // API de escritura, sólo para mikoshi (Bearer admin). Aislada bajo /api/admin.
   registerAdminRoutes(app, opts.db, opts.adminKey);
 

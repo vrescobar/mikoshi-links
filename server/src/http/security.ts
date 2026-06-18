@@ -17,19 +17,39 @@ export function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ab, bb);
 }
 
-/** IP del cliente: primer hop de X-Forwarded-For (lo pone el reverse proxy) con
- *  fallback a la dirección del socket de Bun. */
-export function clientIp(c: Context): string {
-  const xff = c.req.header("x-forwarded-for");
-  if (xff) {
-    const first = xff.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  // Bun expone la conexión en c.env.server.requestIP(c.req.raw).
+/** Nº de reverse proxies de CONFIANZA delante de la app. 0 (def.) = sin proxy:
+ *  NO confiar en X-Forwarded-For (un cliente lo falsifica). En prod, detrás de UN
+ *  proxy que añade el XFF, poner `TRUST_PROXY=1`. */
+const TRUST_PROXY = Math.max(0, Number.parseInt(process.env.TRUST_PROXY ?? "0", 10) || 0);
+
+/** Dirección del socket (Bun la expone en c.env.server.requestIP). */
+function socketIp(c: Context): string | undefined {
   const server = (c.env as { server?: { requestIP?: (r: Request) => { address?: string } | null } } | undefined)
     ?.server;
-  const addr = server?.requestIP?.(c.req.raw)?.address;
-  return addr ?? "unknown";
+  return server?.requestIP?.(c.req.raw)?.address;
+}
+
+/**
+ * IP del cliente para el rate-limit. Endurecido contra el bypass por
+ * X-Forwarded-For falsificado: sólo se confía en XFF cuando hay proxies de
+ * confianza declarados (`TRUST_PROXY>0`), y entonces se toma el hop que el proxy
+ * de confianza realmente observó — el N-ésimo POR LA DERECHA. Lo que un atacante
+ * inyecta queda a la IZQUIERDA y se ignora. Sin `TRUST_PROXY` se usa la IP del
+ * socket, así ROTAR X-Forwarded-For ya NO crea una cubeta nueva por petición.
+ */
+export function clientIp(c: Context): string {
+  if (TRUST_PROXY > 0) {
+    const xff = c.req.header("x-forwarded-for");
+    if (xff) {
+      const parts = xff.split(",").map((s) => s.trim()).filter(Boolean);
+      if (parts.length) {
+        const idx = Math.max(0, parts.length - TRUST_PROXY);
+        const ip = parts[idx];
+        if (ip) return ip;
+      }
+    }
+  }
+  return socketIp(c) ?? "unknown";
 }
 
 export interface RateLimitOptions {

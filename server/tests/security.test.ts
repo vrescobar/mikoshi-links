@@ -79,4 +79,22 @@ describe("rate-limit /api/admin/*", () => {
     expect(firstStatuses.every((s) => s === 401)).toBe(true);
     expect(seen429).toBe(true);
   });
+
+  it("NO se puede saltar el límite rotando X-Forwarded-For (F4)", async () => {
+    // Sin TRUST_PROXY (def. en tests) el XFF se IGNORA: rotar la cabecera no crea
+    // cubetas nuevas, así que el 429 sigue apareciendo. (Con el bug anterior, cada
+    // XFF distinto era una cubeta fresca y el límite nunca se alcanzaba.)
+    const { app } = adminApp();
+    let seen429 = false;
+    for (let i = 0; i < 25; i++) {
+      const res = await app.request("/api/admin/tags", {
+        headers: { authorization: "Bearer wrong", "x-forwarded-for": `9.9.9.${i}` },
+      });
+      if (res.status === 429) {
+        seen429 = true;
+        break;
+      }
+    }
+    expect(seen429).toBe(true);
+  });
 });

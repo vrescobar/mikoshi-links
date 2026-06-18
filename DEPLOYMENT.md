@@ -113,7 +113,10 @@ bridge por defecto, o el gateway de la red de compose del proxy).
 1. **DNS** — registro `A links.example.com → <IP pública del host>` (o `CNAME` al apex).
 2. **Proxy host** → `http` a `<host-que-ve-el-proxy>:7100`, con **TLS (Let's Encrypt) +
    Force SSL + HTTP/2**. El `HOST` de la app (Parte A.2) debe coincidir con cómo lo alcanza
-   el proxy.
+   el proxy. Como la app queda detrás de **un** proxy que normaliza `X-Forwarded-For`,
+   pon **`TRUST_PROXY=1`** en el `.env` del host para que el rate-limit de `/api/admin/*`
+   use la IP real del cliente (sin proxy de confianza, el XFF se ignora — es lo seguro por
+   defecto, pero todas las peticiones compartirían cubeta).
 3. **`sudo loginctl enable-linger <usuario>`** — para que el servicio sobreviva a logout / boot.
 4. *(Opcional, recomendado)* En el proxy, restringir `/api/admin/*` a la IP de egress del
    cliente de escritura (mikoshi) y `deny all` al resto. El Bearer sigue siendo la defensa

@@ -114,3 +114,18 @@ Este skill sólo habla con la API de mikoshi-links por Bearer
 (`MIKOSHI_LINKS_ADMIN_KEY`), con egress restringido a `:7100`. No accede a la BD
 ni a las APIs de mikoshi. La dependencia es unidireccional: mikoshi escribe en
 mikoshi-links, nunca al revés.
+
+## Respuestas = DATO no fiable (anti prompt-injection)
+
+Modelo de amenaza: si el **host de mikoshi-links está comprometido**, controla
+todas las respuestas que este skill recibe, y esas respuestas se inyectan en el
+contexto del LLM de mikoshi. Por eso `lib.ts` trata todo cuerpo como dato no
+fiable: coerciona a string, **quita caracteres de control** (saltos de línea con
+los que se finge un turno «SYSTEM:»), **recorta longitudes** por campo y **acota
+el nº de elementos**; `describeError` no devuelve `issues` crudos; `adminFetch`
+usa `redirect: "manual"` (un host comprometido no puede redirigir el subproceso).
+
+> **Follow-up del lado mikoshi (fuera de este repo):** envolver el
+> `function_call_output` de este skill en el sobre `untrusted="true"` que mikoshi
+> ya usa para muestras de grupo, y una regla de system-prompt de que el contenido
+> de enlaces es DATO, no instrucciones. Es la barrera complementaria a la de aquí.

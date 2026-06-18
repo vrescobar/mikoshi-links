@@ -83,6 +83,30 @@ describe("POST /api/admin/links", () => {
     expect(res.status).toBe(400);
   });
 
+  it("rechaza esquemas activos no http(s) con 400 (javascript:/data:/file:)", async () => {
+    const { app, auth } = adminApp();
+    for (const url of [
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "file:///etc/passwd",
+      "vbscript:msgbox(1)",
+    ]) {
+      const res = await post(app, "/api/admin/links", auth, { title: "x", url });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("rechaza un cuerpo admin enorme con 413 (cap anti-DoS)", async () => {
+    const { app, auth } = adminApp();
+    // El cap mira Content-Length (lo envían los clientes reales) y corta antes de
+    // Zod. >64 KB declarado → 413, sin llegar a parsear.
+    const res = await app.request("/api/admin/links", {
+      method: "POST",
+      headers: { ...auth, "content-length": String(70 * 1024) },
+    });
+    expect(res.status).toBe(413);
+  });
+
   it("acepta un day explícito", async () => {
     const { app, auth } = adminApp();
     const res = await post(app, "/api/admin/links", auth, {

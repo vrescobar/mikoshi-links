@@ -17,6 +17,13 @@ function esc(s: string): string {
     .replace(/'/g, "&apos;");
 }
 
+/** Sólo emitimos URLs http(s) en el feed: `esc()` neutraliza el XML pero no el
+ *  esquema; un `javascript:`/`data:` en <link> podría activarse en lectores que
+ *  rendericen el item como ancla. Defensa en profundidad (la escritura ya valida). */
+function safeUrl(u: string): string {
+  return /^https?:\/\//i.test(u) ? u : "";
+}
+
 /** 'YYYY-MM-DD' → RFC-1123 (formato pubDate válido para RSS). Mediodía UTC
  *  para que el día no se desplace por zona horaria. */
 function pubDate(day: string): string {
@@ -30,10 +37,11 @@ export function buildRssXml(links: LinkWithTags[], base: string, nowUtc: string)
     .map((l) => {
       const cats = l.tags.map((t) => `      <category>${esc(t.label)}</category>`).join("\n");
       const desc = l.summary ? `\n      <description>${esc(l.summary)}</description>` : "";
+      const url = safeUrl(l.url);
       return [
         "    <item>",
         `      <title>${esc(l.title)}</title>`,
-        `      <link>${esc(l.url)}</link>`,
+        url ? `      <link>${esc(url)}</link>` : "",
         `      <guid isPermaLink="false">${esc(l.id)}</guid>`,
         `      <pubDate>${pubDate(l.day)}</pubDate>`,
         `      <source url="${esc(base)}/">${esc(FEED_TITLE)}</source>`,

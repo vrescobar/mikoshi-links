@@ -42,6 +42,13 @@ function truncateSummary(text: string): string {
   return `${(cut > SUMMARY_MAX * 0.6 ? slice.slice(0, cut) : slice).trimEnd()}…`;
 }
 
+/** href seguro para un enlace de la BD: sólo http(s). Si la url trae un esquema
+ *  activo (javascript:/data:/file:), devuelve "#" en vez de renderizarlo como
+ *  destino. Defensa en profundidad (la escritura ya valida el esquema). */
+function safeHref(url: string): string {
+  return /^https?:\/\//i.test(url) ? url : "#";
+}
+
 function decideInitialBoot(): boolean {
   try {
     const booted = localStorage.getItem(BOOT_FLAG) === "1";
@@ -630,7 +637,7 @@ export function NetFeed() {
                         <div class={styles.main}>
                           <a
                             class={styles.title}
-                            href={link.url}
+                            href={safeHref(link.url)}
                             target="_blank"
                             rel="noreferrer"
                             onClick={(e) => {
@@ -844,7 +851,7 @@ export function NetFeed() {
               </h1>
               <a
                 class={styles.openExt}
-                href={detail.url}
+                href={safeHref(detail.url)}
                 target="_blank"
                 rel="noreferrer"
                 onClick={(e) => {
@@ -872,7 +879,7 @@ export function NetFeed() {
                   <dd class={styles.metaCellVal}>
                     <a
                       class={styles.urlVal}
-                      href={detail.url}
+                      href={safeHref(detail.url)}
                       target="_blank"
                       rel="noreferrer"
                       onClick={(e) => {

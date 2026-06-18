@@ -36,6 +36,26 @@ export function displayQuery(path: string): string {
   return `?display=${encodePath(path)}`;
 }
 
+/**
+ * SANEA un valor tomado de la URL ANTES de interpolarlo en una línea de órdenes
+ * del kernel. osRuntime construye comandos como `display "${url.display}"` o
+ * `filter --tag "${url.tag}"` y los re-tokeniza; sin esto, un permalink trucado
+ * (`?display=x%22%20%7C%20links%20http://evil`) podría romper la comilla e
+ * inyectar etapas extra (p.ej. abrir `window.open` a un origen atacante).
+ * Quita los metacaracteres del lexer (comillas, `|`, backtick, `\`) y los
+ * caracteres de control. Las rutas/slugs/tags legítimos no los usan.
+ */
+export function sanitizeArg(raw: string): string {
+  let out = "";
+  for (const ch of raw) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) continue; // sin control (incl. \n \t) ni DEL
+    if (ch === '"' || ch === "'" || ch === "|" || ch === "`" || ch === "\\") continue;
+    out += ch;
+  }
+  return out.trim();
+}
+
 export function readUrlState(): FeedUrlState {
   if (typeof window === "undefined") return { search: "", tag: null, page: 0, display: null };
   const p = new URLSearchParams(window.location.search);
@@ -43,11 +63,18 @@ export function readUrlState(): FeedUrlState {
   // ?display=<ruta> es el esquema actual; ?feed=<ruta> y ?link=<uuid> son compat.
   const displayRaw = p.get("display") ?? p.get("feed");
   const legacyLink = p.get("link");
+  const tagRaw = p.get("tag");
+  const tag = tagRaw ? sanitizeArg(tagRaw) : "";
+  const displayVal = displayRaw
+    ? sanitizeArg(decodePath(displayRaw))
+    : legacyLink
+      ? sanitizeArg(legacyLink)
+      : "";
   return {
-    search: p.get("search") ?? p.get("q") ?? "",
-    tag: p.get("tag"),
+    search: sanitizeArg(p.get("search") ?? p.get("q") ?? ""),
+    tag: tag || null,
     page: Number.isFinite(pageRaw) && pageRaw > 1 ? pageRaw - 1 : 0,
-    display: displayRaw ? decodePath(displayRaw) : legacyLink,
+    display: displayVal || null,
   };
 }
 

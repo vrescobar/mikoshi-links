@@ -43,6 +43,10 @@ async function adminFetch(
   const base = (env.MIKOSHI_LINKS_API_URL ?? "http://127.0.0.1:7100").replace(/\/$/, "");
   return fetch(`${base}${path}`, {
     ...init,
+    // F5: NO seguir redirecciones. La API admin nunca redirige; si el host está
+    // comprometido, un 3xx hacia un loopback del Jetson sería SSRF (ciego) desde
+    // el subproceso. Con "manual" un 3xx llega como respuesta no-ok → describeError.
+    redirect: "manual",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${env.MIKOSHI_LINKS_ADMIN_KEY ?? ""}`,
@@ -80,27 +84,65 @@ interface ApiLink {
   tags: ApiTag[];
 }
 
+// ── Defensa contra prompt-injection desde un host de links COMPROMETIDO ──
+// El host devuelve estos cuerpos al skill, que mikoshi inyecta en el contexto de
+// su LLM. Aunque el host esté comprometido, NO debe poder inyectar instrucciones
+// arbitrarias ni inflar el contexto. Por eso: tratamos toda respuesta como DATO
+// no fiable — coercionamos a string, quitamos caracteres de control (saltos de
+// línea con los que se fingen "mensajes de sistema"), colapsamos espacios y
+// recortamos a un máximo por campo. (La barrera de "untrusted envelope" en el
+// runtime de mikoshi es complementaria y vive en SU repo — ver SKILL.md.)
+const CAP = {
+  title: 300,
+  url: 2000,
+  domain: 256,
+  day: 16,
+  summary: 2000,
+  label: 64,
+  color: 16,
+  glyph: 8,
+} as const;
+/** Cap máximo de elementos que devolvemos al LLM (anti context-flood). */
+const MAX_ITEMS = 100;
+const MAX_TAGS = 500;
+const MAX_DETAIL = 200;
+
+/** Coerciona a string, quita control chars, colapsa espacios y recorta a `max`. */
+function clean(v: unknown, max: number): string {
+  const s = typeof v === "string" ? v : v === null || v === undefined ? "" : String(v);
+  let out = "";
+  for (const ch of s) {
+    const code = ch.codePointAt(0) ?? 0;
+    out += code < 0x20 || code === 0x7f ? " " : ch; // control/DEL → espacio
+  }
+  out = out.replace(/\s+/g, " ").trim();
+  return out.length > max ? out.slice(0, max) : out;
+}
+
 function normTag(t: ApiTag): TagShape {
-  return { label: t.label, color: t.color, glyph: t.glyph ?? null };
+  const glyph = t && t.glyph != null ? clean(t.glyph, CAP.glyph) : null;
+  return { label: clean(t?.label, CAP.label), color: clean(t?.color, CAP.color), glyph: glyph || null };
 }
 function normLink(l: ApiLink): LinkShape {
+  const rawTags = Array.isArray(l?.tags) ? l.tags : [];
   return {
-    title: l.title,
-    url: l.url,
-    domain: l.domain,
-    day: l.day,
-    summary: l.summary ?? null,
-    tags: (l.tags ?? []).map((t) => t.label),
+    title: clean(l?.title, CAP.title),
+    url: clean(l?.url, CAP.url),
+    domain: clean(l?.domain, CAP.domain),
+    day: clean(l?.day, CAP.day),
+    summary: l && l.summary != null ? clean(l.summary, CAP.summary) : null,
+    tags: rawTags.slice(0, MAX_TAGS).map((t) => clean(t && typeof t === "object" ? t.label : t, CAP.label)).filter(Boolean),
   };
 }
 
-/** Lee el cuerpo de error de la API y lo resume para el LLM. */
+/** Lee el cuerpo de error de la API y lo resume para el LLM. El cuerpo lo controla
+ *  el host (posible canal de inyección), así que sólo devolvemos el status y un
+ *  detalle saneado y acotado — sin `issues` crudos (vector de inflado/inyección). */
 async function describeError(res: Response): Promise<string> {
   let detail = "";
   try {
-    const body = (await res.json()) as { error?: string; issues?: unknown };
-    detail = body.error ?? "";
-    if (body.issues) detail += ` ${JSON.stringify(body.issues)}`;
+    const body = (await res.json()) as { error?: unknown };
+    detail = clean(body?.error, MAX_DETAIL);
   } catch {
     // sin cuerpo JSON; el status basta.
   }
@@ -156,8 +198,9 @@ export async function runLinks(envelope: LinksEnvelope, env: LinksEnv): Promise<
       case "list_tags": {
         const res = await adminFetch(env, "/api/admin/tags", { method: "GET" });
         if (!res.ok) return { status: "failed", error: await describeError(res) };
-        const body = (await res.json()) as { tags: ApiTag[] };
-        return { status: "succeeded", output: { tags: body.tags.map(normTag) } };
+        const body = (await res.json()) as { tags?: ApiTag[] };
+        const tags = Array.isArray(body.tags) ? body.tags.slice(0, MAX_TAGS).map(normTag) : [];
+        return { status: "succeeded", output: { tags } };
       }
 
       // Lista noticias recientes (contexto antes de postear, evita duplicados).
@@ -166,10 +209,11 @@ export async function runLinks(envelope: LinksEnvelope, env: LinksEnv): Promise<
         const path = day ? `/api/links?day=${encodeURIComponent(day)}` : "/api/links";
         const res = await adminFetch(env, path, { method: "GET" });
         if (!res.ok) return { status: "failed", error: await describeError(res) };
-        const body = (await res.json()) as { day: string | null; links: ApiLink[] };
+        const body = (await res.json()) as { day?: unknown; links?: ApiLink[] };
+        const links = Array.isArray(body.links) ? body.links.slice(0, MAX_ITEMS).map(normLink) : [];
         return {
           status: "succeeded",
-          output: { day: body.day, links: body.links.map(normLink) },
+          output: { day: body.day != null ? clean(body.day, CAP.day) : null, links },
         };
       }
 

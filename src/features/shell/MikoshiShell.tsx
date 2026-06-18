@@ -208,6 +208,9 @@ export function ShellProvider({ children }: { children: ComponentChildren }) {
       reboot: () => triggerReboot(),
       soulkiller: openSoulkiller,
       openExternal: (url) => {
+        // Sólo http(s): nunca abrir esquemas activos (javascript:/data:/file:),
+        // aunque un enlace envenenado los traiga desde la BD. Defensa en profundidad.
+        if (!/^https?:\/\//i.test(url)) return;
         try {
           window.open(url, "_blank", "noopener,noreferrer");
         } catch {
