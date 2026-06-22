@@ -3,7 +3,19 @@
 import type { Db } from "../../db";
 import type { Link, LinkWithTags, Tag } from "../domain/entities";
 import { domainFromUrl, canonicalUrl } from "../domain/derive";
+import { selfDomain } from "../config";
 import { upsertTagByLabel, type TagInput } from "./tagsRepo";
+
+/**
+ * Cláusula SQL para excluir de las LECTURAS los enlaces al dominio propio
+ * (`PUBLIC_BASE_URL`): el feed no se lista a sí mismo. El heartbeat que mikoshi
+ * autopublica cada día apunta al dominio propio y es no-contenido; aquí se oculta
+ * sin borrarlo. Sin `PUBLIC_BASE_URL` ⇒ cláusula vacía (no-op).
+ */
+function selfFilter(): { clause: string; params: string[] } {
+  const self = selfDomain();
+  return self ? { clause: "domain <> ?", params: [self] } : { clause: "", params: [] };
+}
 
 interface LinkRow {
   id: string;
@@ -74,10 +86,14 @@ function attachTags(db: Db, rows: LinkRow[]): LinkWithTags[] {
 
 /** Conteos globales para la portada (boot sequence): total de links y de días. */
 export function countStats(db: Db): { links: number; days: number } {
+  const { clause, params } = selfFilter();
+  const where = clause ? `WHERE ${clause}` : "";
   const links =
-    db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM links").get()?.n ?? 0;
+    db.query<{ n: number }, string[]>(`SELECT COUNT(*) AS n FROM links ${where}`).get(...params)?.n ?? 0;
   const days =
-    db.query<{ n: number }, []>("SELECT COUNT(DISTINCT day) AS n FROM links").get()?.n ?? 0;
+    db
+      .query<{ n: number }, string[]>(`SELECT COUNT(DISTINCT day) AS n FROM links ${where}`)
+      .get(...params)?.n ?? 0;
   return { links, days };
 }
 
@@ -86,34 +102,42 @@ export function countStats(db: Db): { links: number; days: number } {
  *  del feed RSS y del corpus de búsqueda. Se ignora `sort_rank` a propósito:
  *  manda la cronología. */
 export function listAllLinks(db: Db): LinkWithTags[] {
+  const { clause, params } = selfFilter();
+  const where = clause ? `WHERE ${clause}` : "";
   const rows = db
-    .query<LinkRow, []>(
-      "SELECT * FROM links ORDER BY day DESC, created_at DESC",
-    )
-    .all();
+    .query<LinkRow, string[]>(`SELECT * FROM links ${where} ORDER BY day DESC, created_at DESC`)
+    .all(...params);
   return attachTags(db, rows);
 }
 
 /** Días distintos con noticias, descendente (eje de la paginación). */
 export function listDays(db: Db): string[] {
+  const { clause, params } = selfFilter();
+  const where = clause ? `WHERE ${clause}` : "";
   return db
-    .query<{ day: string }, []>("SELECT DISTINCT day FROM links ORDER BY day DESC")
-    .all()
+    .query<{ day: string }, string[]>(`SELECT DISTINCT day FROM links ${where} ORDER BY day DESC`)
+    .all(...params)
     .map((r) => r.day);
 }
 
 function latestDay(db: Db): string | null {
-  const r = db.query<{ day: string }, []>("SELECT day FROM links ORDER BY day DESC LIMIT 1").get();
+  const { clause, params } = selfFilter();
+  const where = clause ? `WHERE ${clause}` : "";
+  const r = db
+    .query<{ day: string }, string[]>(`SELECT day FROM links ${where} ORDER BY day DESC LIMIT 1`)
+    .get(...params);
   return r?.day ?? null;
 }
 
 /** Noticias de un día con sus tags resueltos, en orden de portada. */
 export function listLinksByDay(db: Db, day: string): LinkWithTags[] {
+  const { clause, params } = selfFilter();
+  const extra = clause ? ` AND ${clause}` : "";
   const rows = db
-    .query<LinkRow, [string]>(
-      "SELECT * FROM links WHERE day = ? ORDER BY sort_rank ASC, created_at ASC",
+    .query<LinkRow, string[]>(
+      `SELECT * FROM links WHERE day = ?${extra} ORDER BY sort_rank ASC, created_at ASC`,
     )
-    .all(day);
+    .all(day, ...params);
   return attachTags(db, rows);
 }
 
