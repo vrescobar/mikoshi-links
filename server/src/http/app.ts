@@ -12,6 +12,7 @@ import { secureHeaders } from "hono/secure-headers";
 import type { Db } from "../../db";
 import { registerPublicRoutes } from "./routes/public";
 import { registerAdminRoutes } from "./routes/admin";
+import { adminAccessLog } from "./logging";
 
 export interface AppOptions {
   db: Db;
@@ -58,6 +59,11 @@ export function createApp(opts: AppOptions): Hono {
 
   // API pública de lectura (feed por día, tags). Sin auth: es contenido público.
   registerPublicRoutes(app, opts.db);
+
+  // Log de peticiones admin (status/ip/ms). Va el PRIMERO bajo /api/admin/* para
+  // envolver el cap, el rate-limit y el guard Bearer y registrar el status final
+  // (incl. 401/413/429). Sólo metadatos: nunca el Bearer ni el cuerpo.
+  app.use("/api/admin/*", adminAccessLog());
 
   // Cap de tamaño de cuerpo para la escritura admin: los payloads son JSON pequeño
   // (un enlace + tags). Rechaza por Content-Length antes de parsear, como primera
