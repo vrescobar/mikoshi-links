@@ -47,6 +47,17 @@ cámbialo en los cuatro sitios.
   escape `global(...)` en CSS Modules. Respeta `prefers-reduced-motion`.
 - **Migraciones**: añade `server/migrations/NNN_*.sql` (numerado, idempotente).
   Nunca edites una migración ya aplicada.
+- **El feed no se lista a sí mismo**: los enlaces cuyo `domain` == dominio de
+  `PUBLIC_BASE_URL` (el heartbeat diario que mikoshi autopublica) se OCULTAN en
+  TODA lectura (`listAllLinks`/`listLinksByDay`/`listDays`/`latestDay`/`countStats`
+  vía `selfFilter()` en `server/src/persistence/linksRepo.ts`, que lee
+  `selfDomain()` de `server/src/config.ts`). No destructivo (las filas siguen en
+  la BD) y no-op si `PUBLIC_BASE_URL` está vacía. La escritura NO cambia: la causa
+  raíz (parar el heartbeat) es del cron de mikoshi, fuera del boundary.
+- **Observabilidad de la escritura**: todo `/api/admin/*` se registra en JSON por
+  `adminAccessLog()` (`server/src/http/logging.ts`, montado el primero bajo
+  `/api/admin/*` en `app.ts`): `{evt,method,path,status,ip,ms}`, status final
+  (incl. 401/413/429), sólo metadatos (nunca el Bearer ni el cuerpo).
 
 ## Al completar una tarea
 

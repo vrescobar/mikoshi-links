@@ -63,8 +63,12 @@ PORT=7100
 HOST=127.0.0.1
 DATA_DIR=$HOME/mikoshi-links/data
 MIKOSHI_LINKS_ADMIN_KEY=$(openssl rand -hex 32)
+PUBLIC_BASE_URL=https://links.example.com
 EOF
 chmod 600 .env; echo ".env creado"; }'
+#    `PUBLIC_BASE_URL` (pon TU dominio real): doble papel — fallback del origin del
+#    RSS y, por su dominio, marca el heartbeat "al dominio propio" que mikoshi
+#    autopublica para OCULTARLO del feed/RSS/stats. Vacío ⇒ no se filtra.
 
 # 5) Servicio systemd --user
 ssh "$REMOTE" 'export XDG_RUNTIME_DIR=/run/user/$(id -u); mkdir -p ~/.config/systemd/user; cat > ~/.config/systemd/user/mikoshi-links.service <<UNIT
@@ -207,4 +211,13 @@ runbook.
 systemctl --user status   mikoshi-links     # estado
 systemctl --user restart  mikoshi-links     # reiniciar (tras editar .env)
 journalctl --user -u mikoshi-links -n 50    # logs
+```
+
+**Log de peticiones admin.** Cada petición a `/api/admin/*` emite una línea JSON
+(`{evt:"admin",method,path,status,ip,ms}`) con su **status final** (incl. 401/413/429).
+Sólo metadatos: nunca el Bearer ni el cuerpo. Para auditar la escritura de mikoshi (p.ej.
+un día con menos enlaces de lo esperado, para descartar rechazos):
+```bash
+journalctl --user -u mikoshi-links --since today | grep '"evt":"admin"'
+journalctl --user -u mikoshi-links --since today | grep '"evt":"admin"' | grep -v '"status":20'  # sólo no-2xx
 ```
